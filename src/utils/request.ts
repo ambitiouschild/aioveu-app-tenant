@@ -85,7 +85,7 @@ const requestInterceptor = async (config: any) => {
 
   // ✅ 公共接口：统一加 X-Client-Id（重点） 一定要先加clientId
   const clientId = getClientId() || CLIENT_CONFIG.CLIENT_ID;
-  console.log("登录使用的客户端ID:", clientId);
+  // console.log("登录使用的客户端ID:", clientId);
 
   if (clientId) {
     config.header = config.header || {};
@@ -271,7 +271,7 @@ export default async function request<T>(options: UniApp.RequestOptions): Promis
   // 应用请求拦截器
   try {
     Object.assign(processedConfig, await requestInterceptor(processedConfig));
-    console.log("应用请求拦截器完成");
+    // console.log("应用请求拦截器完成");
   } catch (error) {
     console.error("请求拦截器错误:", error);
     return Promise.reject(error);
@@ -318,22 +318,22 @@ export default async function request<T>(options: UniApp.RequestOptions): Promis
       data: processedConfig.data,
       header: requestHeaders,
       success: (response) => {
-        console.log("✅ 请求成功回调");
-        console.log("响应状态码:", response.statusCode);
-        console.log("响应数据:", response.data);
-        console.log("响应头:", response.header);
+        // console.log("✅ 请求成功回调");
+        // console.log("响应状态码:", response.statusCode);
+        // console.log("响应数据:", response.data);
+        // console.log("响应头:", response.header);
 
         const responseWithConfig = {
           ...response,
           config: processedConfig,
         };
 
-        console.log("打印响应：{}", response);
+        // console.log("打印响应：{}", response);
 
         // 应用响应拦截器
         try {
           const interceptorResult = responseInterceptor(responseWithConfig);
-          console.log("应用响应拦截器完成：{}", interceptorResult);
+          // console.log("应用响应拦截器完成：{}", interceptorResult);
           // 如果拦截器返回了Promise.reject，走失败流程
           if (interceptorResult && interceptorResult.then) {
             interceptorResult.then(resolve).catch(reject);
