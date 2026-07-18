@@ -271,7 +271,7 @@ export default async function request<T>(options: UniApp.RequestOptions): Promis
   // 应用请求拦截器
   try {
     Object.assign(processedConfig, await requestInterceptor(processedConfig));
-    console.log("应用请求拦截器完成:");
+    console.log("应用请求拦截器完成");
   } catch (error) {
     console.error("请求拦截器错误:", error);
     return Promise.reject(error);
@@ -318,20 +318,22 @@ export default async function request<T>(options: UniApp.RequestOptions): Promis
       data: processedConfig.data,
       header: requestHeaders,
       success: (response) => {
-        // console.log("✅ 请求成功回调");
-        // console.log("响应状态码:", response.statusCode);
-        // console.log("响应数据:", response.data);
-        // console.log("响应头:", response.header);
+        console.log("✅ 请求成功回调");
+        console.log("响应状态码:", response.statusCode);
+        console.log("响应数据:", response.data);
+        console.log("响应头:", response.header);
 
         const responseWithConfig = {
           ...response,
           config: processedConfig,
         };
 
+        console.log("打印响应：{}", response);
+
         // 应用响应拦截器
         try {
           const interceptorResult = responseInterceptor(responseWithConfig);
-
+          console.log("应用响应拦截器完成：{}", interceptorResult);
           // 如果拦截器返回了Promise.reject，走失败流程
           if (interceptorResult && interceptorResult.then) {
             interceptorResult.then(resolve).catch(reject);
@@ -354,15 +356,10 @@ export default async function request<T>(options: UniApp.RequestOptions): Promis
               code: resData.code,
             });
           }
-
-
         } catch (error) {
           console.error("响应拦截器错误:", error);
           reject(error);
         }
-
-
-
       },
       fail: (error) => {
         console.log("❌ 请求失败:", error);

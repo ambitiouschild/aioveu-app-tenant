@@ -672,18 +672,24 @@ const handleJsapiPay = (paymentData) => {
   });
 };
 import { PaymentStatusEnum } from "@/packageD/enums/PaymentStatusEnum";
-
+let pollingTimer = null;
 const startPollingPaymentStatus = (paymentNo) => {
   let times = 0;
-  const timer = setInterval(async () => {
+  let payingTimes = 0;
+  let stopped = false;
+
+  pollingTimer = setInterval(async () => {
+    if (stopped) return;
     times++;
+    console.log(`🔁 第 ${times} 次查询支付状态`);
     try {
       const res = await PayAPI.verifyPaymentStatus(paymentNo);
       const status = res.paymentStatus;
-      console.log(`🔁 第 ${times} 次查询支付状态`, res);
+      console.log("支付状态:", status);
 
       if (status === PaymentStatusEnum.PAID) {
-        clearInterval(timer);
+        stopped = true;
+        clearInterval(pollingTimer);
         uni.hideLoading();
         uni.showToast({ title: "支付成功", icon: "success" });
         setTimeout(() => {
@@ -691,10 +697,12 @@ const startPollingPaymentStatus = (paymentNo) => {
             url: `/packageD/pages/money/paySuccess?orderSn=${orderSn.value}`,
           });
         }, 1500);
+        return;
       }
       // ❌ 支付失败 / 关闭
       if (status === PaymentStatusEnum.FAILED || status === PaymentStatusEnum.CLOSED) {
-        clearInterval(timer);
+        stopped = true;
+        clearInterval(pollingTimer);
         uni.hideLoading();
         uni.showModal({
           title: "支付失败",
@@ -704,15 +712,26 @@ const startPollingPaymentStatus = (paymentNo) => {
         return;
       }
 
-      // ⏳ 支付中，继续轮询
+      // ⏳ 支付中，继续轮询（必须限次）
       if (status === PaymentStatusEnum.PAYING) {
+        payingTimes++;
         console.log("⏳ 支付处理中...");
+        if (payingTimes > 10) {
+          stopped = true;
+          clearInterval(pollingTimer);
+          uni.showModal({
+            title: "支付结果未知",
+            content: "支付仍在处理中，请稍后查看订单",
+            showCancel: false,
+          });
+        }
         return;
       }
 
       // 超时兜底（30 秒）
       if (times > 15) {
-        clearInterval(timer);
+        stopped = true;
+        clearInterval(pollingTimer);
         uni.hideLoading();
         uni.showModal({
           title: "支付结果未知",
@@ -722,6 +741,10 @@ const startPollingPaymentStatus = (paymentNo) => {
       }
     } catch (e) {
       console.error("查询支付状态失败", e);
+      if (times > 15) {
+        stopped = true;
+        clearInterval(pollingTimer);
+      }
     }
   }, 2000);
 };
@@ -803,6 +826,14 @@ const previewImage = (e) => {
     urls: imgalist.value,
   });
 };
+
+// ✅ 必须加
+onUnload(() => {
+  if (pollingTimer) {
+    clearInterval(pollingTimer);
+    pollingTimer = null;
+  }
+});
 </script>
 
 <style lang="scss">
