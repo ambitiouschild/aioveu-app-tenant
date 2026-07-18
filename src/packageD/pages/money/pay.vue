@@ -284,7 +284,7 @@ onLoad((options) => {
   // ✅ 页面展示
   orderSn.value = options.orderSn || "";
 
-  // ✅ 实际支付用
+  // ✅ 实际支付用   这是“支付订单号”的唯一入口  后面所有查询，都应该基于它
   paymentNo.value = options.paymentNo || "";
 
   // options.paymentAmount 是分（字符串 "13200"）
@@ -608,8 +608,7 @@ const handleJsapiPay = (paymentData) => {
 
       success: async (res) => {
         // console.log("【微信支付】支付成功，结果:", res);
-        console.log("✅ 用户支付完成，开始轮询支付结果");
-
+        console.log("✅ 用户支付完成，开始轮询支付结果 paymentNo:", paymentNo.value);
         // try {
         //   // 支付成功，查询确认支付状态
         //   const PaymentStatusVO = await PayAPI.verifyPaymentStatus(paymentData.paymentNo);
@@ -640,7 +639,8 @@ const handleJsapiPay = (paymentData) => {
         //   console.error("验证支付状态失败:", verifyError);
         //   reject(verifyError);
         // }
-        startPollingPaymentStatus(paymentData.paymentNo);
+        startPollingPaymentStatus(paymentNo.value);
+
         resolve(); // ✅ 只表示“调起成功”，不代表支付成功  ✅ 不要 resolve({ success: true })
       },
       fail: (err) => {
