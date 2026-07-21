@@ -8,21 +8,21 @@
  */
 export enum PaymentStatusEnum {
   /** 待支付 */
-  UNPAID = 1,
+  UNPAID = 0,
   /** 支付中 */
-  PAYING = 2,
+  PAYING = 10,
   /** 支付成功 */
-  PAID = 3,
-  /** 支付失败 */
-  FAILED = 4,
-  /** 已关闭 */
-  CLOSED = 5,
+  PAID = 20,
   /** 退款中 */
-  REFUNDING = 6,
+  REFUNDING = 30,
   /** 已退款 */
-  REFUNDED = 7,
+  REFUNDED = 31,
+  /** 支付失败 */
+  FAILED = 40,
+  /** 已关闭 */
+  CLOSED = 50,
   /** 状态未知 */
-  UNKNOWN = 8,
+  UNKNOWN = 60,
 }
 
 /**
