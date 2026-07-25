@@ -7,27 +7,16 @@
     <!-- 成功标题 -->
     <text class="title">支付成功</text>
 
-    <!-- 成功信息 -->
-    <view v-if="orderInfo.orderSn" class="success-info">
-      <view class="info-item">
-        <text class="label">订单号：</text>
-        <text class="value">{{ orderInfo.orderSn }}</text>
-      </view>
-      <view class="status-text">
-        {{ PaymentStatusLabel[orderInfo.paymentStatus] }}
-      </view>
-      <view class="info-item">
-        <text class="label">支付金额：</text>
-        <text class="value amount">¥{{ formatPrice(orderInfo.amount) }}</text>
-      </view>
-    </view>
+    <!-- 支付金额 -->
+    <text class="amount">¥{{ formatPrice(paymentAmount) }}</text>
 
     <!-- 按钮区域 -->
     <view class="button-group">
       <!-- 查看订单详情按钮 -->
       <!--      要跳转到订单详情页面，而不是订单列表页面。-->
       <navigator
-        url="/packageD/pages/order/detail?orderSn=${orderInfo.orderSn}"
+        v-if="orderSn"
+        :url="`/packageD/pages/order/detail?orderSn=${orderSn}`"
         open-type="redirect"
         class="action-button"
       >
@@ -50,38 +39,29 @@
 // 可以添加响应式数据
 import { ref, onMounted } from "vue";
 import { onLoad } from "@dcloudio/uni-app";
-import { getOmsOrderDetail } from "@/packageD/api/oms/orderDetail";
+import OmsOrderDetailAPI from "@/packageD/api/oms/orderDetail";
 import { PaymentStatusEnum, PaymentStatusLabel } from "@/packageD/enums/PaymentStatusEnum";
 // 如果需要，可以定义响应式数据
 // const someData = ref('');
 // 响应式数据定义
 // 使用 ref 定义单个响应式对象
-const orderInfo = ref({
-  orderSn: "",
-  amount: 0,
-  paymentStatus: PaymentStatusEnum.PAID,
-});
+const orderSn = ref(""); // 订单编号
+const paymentAmount = ref(0);
 
 // 页面加载钩子
 onLoad(async (options) => {
   console.log("支付成功页面加载，参数:", options);
   // 这里可以处理页面参数，比如订单号、金额等
 
-  const orderSn = options.orderSn;
-  if (!orderSn) {
+  // 从 URL 参数直接取，不调接口
+  orderSn.value = options.orderSn || "";
+  if (!orderSn.value) {
     uni.showToast({ title: "订单号不存在", icon: "none" });
     return;
   }
 
-  try {
-    const res = await getOmsOrderDetail(orderSn);
-    orderInfo.value = {
-      orderSn: res.orderSn,
-      amount: res.paymentAmount / 100, // ✅ 后端金额
-    };
-  } catch (e) {
-    console.error("查询订单失败", e);
-    uni.showToast({ title: "订单信息查询失败", icon: "none" });
+  if (options.paymentAmount) {
+    paymentAmount.value = Number(options.paymentAmount) / 100; // 分转元
   }
 });
 

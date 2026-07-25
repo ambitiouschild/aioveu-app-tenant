@@ -694,7 +694,7 @@ const startPollingPaymentStatus = (paymentNo) => {
         uni.showToast({ title: "支付成功", icon: "success" });
         setTimeout(() => {
           uni.redirectTo({
-            url: `/packageD/pages/money/paySuccess?orderSn=${orderSn.value}`,
+            url: `/packageD/pages/money/paySuccess?orderSn=${orderSn.value}&paymentAmount=${paymentAmount.value}`,
           });
         }, 1500);
         return;
