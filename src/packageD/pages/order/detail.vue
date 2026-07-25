@@ -205,14 +205,20 @@ import { ref, computed, onMounted, onUnmounted } from "vue";
 import { onLoad, onShow, onHide } from "@dcloudio/uni-app";
 import { formatTime, formatCountdown } from "@/utils/time";
 import { copyText, showToast, showModal } from "@/utils/common";
-import { getOmsOrderDetail } from "@/packageD/api/oms/orderDetail";
+import OmsOrderDetailAPI, {
+  AddressInfo,
+  LogisticsInfo,
+  GoodsItem,
+  InfoItem,
+  OrderDetailState,
+} from "@/packageD/api/oms/orderDetail";
 import { listOrdersWithPage } from "@/packageD/api/oms/order";
 import {
   OrderStatusEnum,
   OrderStatusLabel,
   OrderStatusClass,
 } from "@/packageD/enums/OrderStatusEnum";
-
+// ===================== 常量 =====================
 // ✅ 纯运行时数组（零 TS 语法）
 const ORDER_STATUS_VALUES = [
   OrderStatusEnum.UNPAID,
@@ -225,16 +231,21 @@ const ORDER_STATUS_VALUES = [
 ];
 
 // ✅ 正确写法（uni-app 100% 不报错）
-const isValidOrderStatus = (v) => {
+const isValidOrderStatus = (v: any) => {
   return ORDER_STATUS_VALUES.includes(v);
 };
-
+// ===================== 响应式数据 =====================
 // 响应式数据
 const loading = ref(false);
-const orderDetail = ref({
-  id: "",
+// // 页面参数
+const orderSn = ref(""); // 订单编号
+const channel = ref<number>(1); // 渠道标识
+
+// 用接口约束 ref 给一个完整的初始值
+const orderDetail = ref<OrderDetailState>({
+  id: null,
   orderSn: "",
-  status: OrderStatusEnum.UNPAID, // ✅ 只用枚举
+  status: OrderStatusEnum.UNPAID,
   statusDesc: "",
   createTime: "",
   payTime: "",
@@ -246,36 +257,29 @@ const orderDetail = ref({
   totalAmount: 0,
   address: null,
   logistics: null,
+  payMethod: "",
+  remark: "",
   canRefund: false,
+  canReturn: false,
   canRebuy: true,
   isCommented: false,
   expireTime: null,
 });
-
+// ===================== 计算属性 =====================
 // 计算属性
-const showActionButtons = computed(() =>
-  [
-    OrderStatusEnum.UNPAID,
-    OrderStatusEnum.PAID,
-    OrderStatusEnum.SHIPPED,
-    OrderStatusEnum.COMPLETE,
-    OrderStatusEnum.CANCELED,
-    OrderStatusEnum.CLOSED,
-    OrderStatusEnum.SERVICING,
-  ].includes(orderDetail.value.status)
+const showActionButtons = computed(
+  () =>
+    orderDetail.value?.status !== undefined &&
+    ORDER_STATUS_VALUES.includes(orderDetail.value.status)
 );
-
-// // 页面参数
-const orderSn = ref(""); // 订单编号
-const channel = ref(1); // 渠道标识
-
+// ===================== 生命周期 =====================
 // 生命周期
-onLoad((options) => {
+onLoad((options: any) => {
   console.log("订单详情页接收参数:", options);
   orderSn.value = options.orderSn || "";
   channel.value = options.channel || 1;
 
-  if (!orderSn) {
+  if (!orderSn.value) {
     showToast("订单号不能为空");
     setTimeout(() => {
       uni.navigateBack();
@@ -296,71 +300,78 @@ onShow(() => {
 onHide(() => {
   // 页面隐藏时清理
 });
+// ===================== 数据加载 =====================
 
 // 方法
 const loadOrderDetail = async () => {
   loading.value = true;
   try {
     // 调用API获取订单详情
-    const res = await getOmsOrderDetail(orderSn.value, channel.value);
+    const res = await OmsOrderDetailAPI.getOmsOrderDetail(orderSn.value, channel.value);
     console.log("获取订单详情响应:", res);
 
-    if (res) {
-      const data = res;
-
-      // 转换数据格式，适配前端页面
-      orderDetail.value = {
-        id: data.id,
-        orderSn: data.orderSn,
-        status: isValidOrderStatus(data.status) ? data.status : OrderStatusEnum.UNPAID,
-        statusText: data.statusText,
-        statusDesc: data.statusDesc,
-        createTime: data.createTime,
-        payTime: data.paymentTime,
-        deliveryTime: data.deliveryTime,
-        completeTime: data.receiveTime,
-        goodsList: data.orderItems
-          ? data.orderItems.map((item) => ({
-              id: item.skuId,
-              title: item.spuName,
-              image: item.picUrl,
-              spec: item.skuName,
-              price: item.price / 100, // 分转元
-              quantity: item.quantity,
-            }))
-          : [],
-        goodsAmount: data.totalAmount / 100, // 分转元
-        discount: (data.couponAmount || 0) / 100, // 分转元
-        shippingFee: (data.freightAmount || 0) / 100, // 分转元
-        totalAmount: data.paymentAmount / 100, // 分转元
-        address: data.receiverName
-          ? {
-              receiver: data.receiverName,
-              phone: data.receiverPhone,
-              detail: data.receiverFullAddress,
-            }
-          : null,
-        logistics: data.deliveryCompany
-          ? {
-              company: data.deliveryCompany,
-              number: data.deliverySn,
-              status: data.deliveryStatus,
-              statusText: data.deliveryStatusText,
-            }
-          : null,
-        payMethod: data.paymentMethodText,
-        remark: data.remark,
-        canRefund: data.canRefund,
-        canReturn: data.canReturn,
-        canRebuy: data.canRebuy,
-        isCommented: data.isCommented,
-      };
-
-      // 构建信息列表
-      buildInfoList();
-    } else {
-      showToast(res.data.msg || "获取订单详情失败");
+    if (!res) {
+      showToast("获取订单详情失败");
+      return;
     }
+    const data = res;
+
+    // 组装地址
+    const address: AddressInfo | null = data.receiverName
+      ? {
+          receiver: data.receiverName,
+          phone: data.receiverPhone ?? "",
+          detail: data.receiverFullAddress ?? "",
+        }
+      : null;
+
+    // 组装物流
+    const logistics: LogisticsInfo | null = data.deliveryCompany
+      ? {
+          company: data.deliveryCompany,
+          number: data.deliverySn ?? "",
+          status: data.deliveryStatus,
+          statusText: data.deliveryStatusText,
+        }
+      : null;
+
+    // 赋值（所有字段类型全部对齐）
+    orderDetail.value = {
+      id: data.id ?? null,
+      orderSn: data.orderSn ?? "",
+      status:
+        data.status != null && isValidOrderStatus(data.status)
+          ? data.status
+          : OrderStatusEnum.UNPAID,
+      statusDesc: data.statusDesc ?? "",
+      createTime: data.createTime ?? "",
+      payTime: data.paymentTime ?? "",
+      goodsList: (data.orderItems ?? []).map((item: any) => ({
+        id: item.skuId,
+        title: item.spuName ?? "",
+        image: item.picUrl ?? "",
+        spec: item.skuName ?? "",
+        price: (item.price ?? 0) / 100,
+        quantity: item.quantity ?? 1,
+      })),
+      infoList: [], // buildInfoList 会重新填充
+      goodsAmount: (data.totalAmount ?? 0) / 100,
+      discount: (data.couponAmount ?? 0) / 100,
+      shippingFee: (data.freightAmount ?? 0) / 100,
+      totalAmount: (data.paymentAmount ?? 0) / 100,
+      address,
+      logistics,
+      payMethod: data.paymentMethodText ?? "",
+      remark: data.remark ?? "",
+      canRefund: data.canRefund ?? false,
+      canReturn: data.canReturn ?? false,
+      canRebuy: data.canRebuy ?? true,
+      isCommented: data.isCommented ?? false,
+      expireTime: null, // 如果有倒计时字段可以从 data 里取
+    };
+
+    // 构建信息列表
+    buildInfoList();
   } catch (error) {
     console.error("加载订单详情失败:", error);
     showToast("网络异常，请稍后重试");
@@ -373,7 +384,7 @@ const refreshOrderDetail = () => {
   // 短时间内的刷新
   loadOrderDetail();
 };
-
+// ===================== 信息列表构建 =====================
 const buildInfoList = () => {
   const info = [];
 
@@ -388,76 +399,70 @@ const buildInfoList = () => {
     info.push({ label: "支付方式", value: orderDetail.value.payMethod });
   }
 
-  if (orderDetail.value.invoiceTitle) {
-    info.push({ label: "发票抬头", value: orderDetail.value.invoiceTitle });
-  }
-
   if (orderDetail.value.remark) {
     info.push({ label: "买家留言", value: orderDetail.value.remark });
   }
 
   orderDetail.value.infoList = info;
 };
-
+// ===================== 操作按钮 =====================
 // 操作按钮方法
 const goToPay = () => {
   uni.navigateTo({
-    url: `/packageD/pages/payment/index?orderNo=${orderDetail.value.orderNo}&amount=${orderDetail.value.totalAmount}`,
+    url: `/packageD/pages/payment/index?orderSn=${orderDetail.value.orderSn}&amount=${orderDetail.value.totalAmount}`,
   });
 };
 
 const cancelOrder = async () => {
-  const res = await showModal("确认取消订单？", "取消后不可恢复");
-  if (res.confirm) {
-    try {
-      const result = await uni.request({
-        url: `/api/order/cancel/${orderDetail.value.id}`,
-        method: "POST",
-      });
+  const modalRes = (await showModal("确认取消订单？", "取消后不可恢复")) as {
+    confirm: boolean;
+    cancel?: boolean;
+  };
+  if (!modalRes.confirm) return;
 
-      if (result.data.code === 0) {
-        showToast("订单已取消");
-        setTimeout(() => {
-          loadOrderDetail();
-        }, 1500);
-      } else {
-        showToast(result.data.msg || "取消失败");
-      }
-    } catch (error) {
-      showToast("网络异常");
-    }
+  try {
+    const result = OmsOrderDetailAPI.cancelOrder(orderSn.value); // ← 用 orderSn，不是 id
+
+    showToast("订单已取消");
+    setTimeout(() => {
+      loadOrderDetail();
+    }, 1500);
+  } catch (e: any) {
+    showToast(e.message); // "订单不存在" / "当前订单状态无法取消" / "网络异常"
   }
 };
 
 const confirmReceipt = async () => {
-  const res = await showModal("确认收货？", "请确认已收到商品");
-  if (res.confirm) {
-    try {
-      const result = await uni.request({
-        url: `/api/order/confirm/${orderDetail.value.id}`,
-        method: "POST",
-      });
+  const modalRes = (await showModal("确认收货？", "请确认已收到商品")) as {
+    confirm: boolean;
+    cancel?: boolean;
+  };
 
-      if (result.data.code === 0) {
-        showToast("收货成功");
-        setTimeout(() => {
-          loadOrderDetail();
-        }, 1500);
-      } else {
-        showToast(result.data.msg || "操作失败");
-      }
-    } catch (error) {
-      showToast("网络异常");
-    }
+  if (!modalRes.confirm) return;
+
+  try {
+    loading.value = true;
+    const result = OmsOrderDetailAPI.confirmReceipt(orderSn.value);
+
+    showToast("收货成功");
+    setTimeout(() => {
+      loadOrderDetail();
+    }, 1500);
+  } catch (e: any) {
+    showToast(e?.message || "操作失败");
+  } finally {
+    loading.value = false;
   }
 };
 
+//申请退款 / 售后;
 const applyRefund = () => {
   uni.navigateTo({
     url: `/packageD/pages/refund/apply?id=${orderDetail.value.id}`,
   });
 };
 
+//评价商品
 const goToComment = () => {
   uni.navigateTo({
     url: `/packageD/pages/comment/add?orderId=${orderDetail.value.id}`,
@@ -466,51 +471,53 @@ const goToComment = () => {
 
 const buyAgain = () => {
   // 重新购买逻辑
-  const goodsIds = orderDetail.value.goodsList.map((item) => item.id);
+  const goodsIds = orderDetail.value.goodsList
+    .map((item) => item.id)
+    .filter(Boolean)
+    .join(",");
+  // item.id 是 number | undefined → URL 里会出现 ","
   uni.navigateTo({
-    url: `/packageA/pages/cart/add?goodsIds=${goodsIds.join(",")}`,
+    url: `/packageA/pages/cart/add?goodsIds=${goodsIds}`,
   });
 };
 
 const deleteOrder = async () => {
-  const res = await showModal("确认删除订单？", "删除后不可恢复");
-  if (res.confirm) {
-    try {
-      const result = await uni.request({
-        url: `/api/order/delete/${orderDetail.value.id}`,
-        method: "POST",
-      });
+  const modalRes = (await showModal("确认删除订单？", "删除后不可恢复")) as {
+    confirm: boolean;
+    cancel?: boolean;
+  };
 
-      if (result.data.code === 0) {
-        showToast("删除成功");
-        setTimeout(() => {
-          uni.navigateBack();
-        }, 1500);
-      } else {
-        showToast(result.data.msg || "删除失败");
-      }
-    } catch (error) {
-      showToast("网络异常");
-    }
+  if (!modalRes.confirm) return;
+
+  try {
+    await OmsOrderDetailAPI.deleteOrder(orderSn.value);
+
+    showToast("删除成功");
+    setTimeout(() => {
+      uni.navigateBack();
+    }, 1500);
+  } catch (e: any) {
+    showToast(e?.message || "删除失败");
   }
 };
 
 const editAddress = () => {
   if (orderDetail.value.address) {
-    uni.navigateTo({
-      url: `/packageD/pages/address/edit?id=${orderDetail.value.address.id}`,
-    });
+    uni.navigateTo({ url: `/packageD/pages/address/list` }); // address 里没有 id字段，改成跳列表页
   }
 };
 
-const copyLogistics = (number) => {
+const copyLogistics = (number: any) => {
   copyText(number);
   showToast("运单号已复制");
 };
 
 const viewAllLogistics = () => {
+  const logistics = orderDetail.value.logistics;
+  if (!logistics) return; // ← TS 从此处开始收窄为 LogisticsInfo，不再报 null
+
   uni.navigateTo({
-    url: `/packageD/pages/logistics/detail?number=${orderDetail.value.logistics.number}&company=${orderDetail.value.logistics.company}`,
+    url: `/packageD/pages/logistics/detail?number=${logistics.number}&company=${logistics.company}`,
   });
 };
 
