@@ -292,18 +292,28 @@ onLoad((options: any) => {
 
   loadOrderDetail();
 });
-onShow((query?: Record<string, any>) => {
-  if (orderSn.value) {
-    refreshOrderDetail();
-  }
+
+let confirming = false;
+
+onShow(async (query?: Record<string, any>) => {
+  if (!orderSn.value) return;
+
+  await refreshOrderDetail(); // 先刷最新数据
 
   // ② 拦截微信确认收货组件的回调
   // #ifdef MP-WEIXIN
   const referrer = query?.referrerInfo; //wx1183b055aeec94d1 微信订单组件的 appId
-  if (referrer?.appId === "wx1183b055aeec94d1" && referrer?.extraData?.status === "success") {
+  if (
+    !confirming &&
+    referrer?.appId === "wx1183b055aeec94d1" &&
+    referrer?.extraData?.status === "success"
+  ) {
     if (orderDetail.value.logisticsType === 1) {
+      confirming = true;
       console.log("微信原生确认收货成功回调");
-      doLocalConfirm();
+      doLocalConfirm().finally(() => {
+        confirming = false;
+      });
     }
   }
   // #endif
