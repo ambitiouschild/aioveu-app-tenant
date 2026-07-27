@@ -249,6 +249,9 @@ const orderDetail = ref<OrderDetailState>({
   statusDesc: "",
   createTime: "",
   payTime: "",
+  transactionId: "",
+  logisticsType: 0,
+  logisticsTypeText: "",
   goodsList: [],
   infoList: [],
   goodsAmount: 0,
@@ -289,12 +292,21 @@ onLoad((options: any) => {
 
   loadOrderDetail();
 });
-
-onShow(() => {
-  // 页面显示时刷新数据
+onShow((query?: Record<string, any>) => {
   if (orderSn.value) {
     refreshOrderDetail();
   }
+
+  // ② 拦截微信确认收货组件的回调
+  // #ifdef MP-WEIXIN
+  const referrer = query?.referrerInfo; //wx1183b055aeec94d1 微信订单组件的 appId
+  if (referrer?.appId === "wx1183b055aeec94d1" && referrer?.extraData?.status === "success") {
+    if (orderDetail.value.logisticsType === 1) {
+      console.log("微信原生确认收货成功回调");
+      doLocalConfirm();
+    }
+  }
+  // #endif
 });
 
 onHide(() => {
@@ -346,6 +358,9 @@ const loadOrderDetail = async () => {
       statusDesc: data.statusDesc ?? "",
       createTime: data.createTime ?? "",
       payTime: data.paymentTime ?? "",
+      logisticsType: data.logisticsType ?? 0,
+      logisticsTypeText: data.logisticsTypeText ?? "",
+      transactionId: data.transactionId ?? "",
       goodsList: (data.orderItems ?? []).map((item: any) => ({
         id: item.skuId,
         title: item.spuName ?? "",
@@ -440,10 +455,44 @@ const confirmReceipt = async () => {
 
   if (!modalRes.confirm) return;
 
+  // 快递物流 → 拉微信原生确认组件
+  // 需要先拿到微信支付 transaction_id（从订单详情接口返回）
+  if (!orderDetail.value.transactionId) {
+    showToast("订单支付信息缺失，无法确认");
+    return;
+  }
+
+  // #ifdef MP-WEIXIN
+  wx.openBusinessView({
+    businessType: "weappOrderConfirm",
+    extraData: {
+      transaction_id: orderDetail.value.transactionId,
+    },
+    success(res: any) {
+      // 组件成功打开，不代表用户点了确认，什么都不做
+      console.log("微信确认组件已打开", res);
+    },
+    fail(err: any) {
+      console.error("打开微信确认组件失败", err);
+      // 降级：直接调本地确认（允许用户跳过微信组件）
+      showModal("跳转微信确认失败，是否直接确认收货？", "可联系客服处理").then(
+        (r: any) => r.confirm && doLocalConfirm()
+      );
+    },
+  });
+  // #endif
+
+  // #ifndef MP-WEIXIN
+  // H5 / APP 等非微信环境，直接本地确认
+  doLocalConfirm();
+  // #endif
+};
+
+/** 调自己后端确认收货 */
+const doLocalConfirm = async () => {
   try {
     loading.value = true;
-    const result = OmsOrderDetailAPI.confirmReceipt(orderSn.value);
-
+    await OmsOrderDetailAPI.confirmReceipt(orderSn.value);
     showToast("收货成功");
     setTimeout(() => {
       loadOrderDetail();

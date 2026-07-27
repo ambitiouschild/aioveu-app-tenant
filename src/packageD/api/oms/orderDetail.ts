@@ -96,6 +96,9 @@ export type OrderDetailState = OrderDetail & {
   address: AddressInfo | null;
   logistics: LogisticsInfo | null;
   expireTime: any;
+  transactionId: string;
+  logisticsType: number;
+  logisticsTypeText: string;
   payMethod: string; // ✅ 补上
   remark: string; // ✅ 补上
   canReturn?: boolean; // ✅ 补上
@@ -103,59 +106,67 @@ export type OrderDetailState = OrderDetail & {
 
 // 定义接口
 export interface OrderDetail {
-  id: number | null
-  orderSn: string
-  status: number
-  statusDesc: string
-  createTime: string
-  payTime: string
-  goodsList: any[]
-  infoList: any[]
-  goodsAmount: number
-  discount: number
-  shippingFee: number
-  totalAmount: number
-  address: { receiver: string; phone: string; detail: string } | null
-  logistics: { company: string; number: string; status?: string; statusText?: string } | null
-  canRefund: boolean
-  canRebuy: boolean
-  isCommented: boolean
-  expireTime: any
+  id: number | null;
+  orderSn: string;
+  status: number;
+  statusDesc: string;
+  createTime: string;
+  payTime: string;
+  transactionId: string;
+  logisticsType: number;
+  logisticsTypeText: string;
+  goodsList: any[];
+  infoList: any[];
+  goodsAmount: number;
+  discount: number;
+  shippingFee: number;
+  totalAmount: number;
+  address: { receiver: string; phone: string; detail: string } | null;
+  logistics: { company: string; number: string; status?: string; statusText?: string } | null;
+  canRefund: boolean;
+  canRebuy: boolean;
+  isCommented: boolean;
+  expireTime: any;
 }
 
 export interface OrderDetailResponse {
-  id?: number
-  orderSn?: string
-  status?: number
-  statusText?: string
-  statusDesc?: string
-  createTime?: string
-  paymentTime?: string
-  deliveryTime?: string
-  receiveTime?: string
-  totalAmount?: number
-  paymentAmount?: number
-  couponAmount?: number
-  freightAmount?: number
-  receiverName?: string
-  receiverPhone?: string
-  receiverFullAddress?: string
-  deliveryCompany?: string
-  deliverySn?: string
-  deliveryStatus?: string
-  deliveryStatusText?: string
-  paymentMethodText?: string
-  remark?: string
-  canRefund?: boolean
-  canReturn?: boolean
-  canRebuy?: boolean
-  isCommented?: boolean
+  id?: number;
+  orderSn?: string;
+  status?: number;
+  statusText?: string;
+  statusDesc?: string;
+  createTime?: string;
+
+  transactionId?: string;
+  logisticsType?: number;
+  logisticsTypeText?: string;
+
+  paymentTime?: string;
+  deliveryTime?: string;
+  receiveTime?: string;
+  totalAmount?: number;
+  paymentAmount?: number;
+  couponAmount?: number;
+  freightAmount?: number;
+  receiverName?: string;
+  receiverPhone?: string;
+  receiverFullAddress?: string;
+  deliveryCompany?: string;
+  deliverySn?: string;
+  deliveryStatus?: string;
+  deliveryStatusText?: string;
+  paymentMethodText?: string;
+  remark?: string;
+  canRefund?: boolean;
+  canReturn?: boolean;
+  canRebuy?: boolean;
+  isCommented?: boolean;
   orderItems?: Array<{
-    skuId?: number
-    spuName?: string
-    picUrl?: string
-    skuName?: string
-    price?: number
-    quantity?: number
-  }>
+    skuId?: number;
+    spuName?: string;
+    picUrl?: string;
+    skuName?: string;
+    price?: number;
+    quantity?: number;
+  }>;
 }
