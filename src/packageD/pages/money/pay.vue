@@ -68,6 +68,15 @@
       <text class="price">{{ formatPrice(paymentAmount) }}</text>
     </view>
 
+    <!-- 支付中遮罩 -->
+    <view v-if="payingModalVisible" class="paying-modal">
+      <view class="paying-content">
+        <view class="loading-spinner"></view>
+        <text class="paying-text">{{ payingModalText }}</text>
+        <text class="paying-tips">请勿关闭页面或退出应用</text>
+      </view>
+    </view>
+
     <!-- 支付方式选择列表 -->
     <view class="pay-type-list">
       <!-- 预存款支付选项 -->
@@ -183,6 +192,17 @@ const imgalist = ref(["@/static/wxpay.png"]); // 图片预览列表
 
 // 计算属性：从 Vuex 获取用户余额
 const balance = computed(() => userStore.userInfo.balance / 100);
+
+const payingModalVisible = ref(false);
+const payingModalText = ref("正在确认支付结果...");
+
+const showPayingModal = () => {
+  payingModalVisible.value = true;
+};
+
+const hidePayingModal = () => {
+  payingModalVisible.value = false;
+};
 
 const basePayOptions = [
   // ✅ 微信 - 小程序 / 公众号
@@ -674,6 +694,8 @@ const handleJsapiPay = (paymentData) => {
 import { PaymentStatusEnum } from "@/packageD/enums/PaymentStatusEnum";
 let pollingTimer = null;
 const startPollingPaymentStatus = (paymentNo) => {
+  showPayingModal(); // ✅ 关键
+
   let times = 0;
   let payingTimes = 0;
   let stopped = false;
@@ -690,19 +712,32 @@ const startPollingPaymentStatus = (paymentNo) => {
       if (status === PaymentStatusEnum.PAID) {
         stopped = true;
         clearInterval(pollingTimer);
+        hidePayingModal(); // ✅
         uni.hideLoading();
-        uni.showToast({ title: "支付成功", icon: "success" });
-        setTimeout(() => {
+
+
+        //------------------防御性写法（推荐）
+        let redirected = false;
+
+        const doRedirect = () => {
+          if (redirected) return;
+          redirected = true;
+
           uni.redirectTo({
-            url: `/packageD/pages/money/paySuccess?orderSn=${orderSn.value}&paymentAmount=${paymentAmount.value}`,
+            //支付成功页不收金额，只收 orderSn
+            url: `/packageD/pages/money/paySuccess?orderSn=${orderSn.value}`,
           });
-        }, 1500);
+        };
+
+        uni.showToast({ title: "支付成功", icon: "success" });
+        setTimeout(doRedirect, 1500);
         return;
       }
       // ❌ 支付失败 / 关闭
       if (status === PaymentStatusEnum.FAILED || status === PaymentStatusEnum.CLOSED) {
         stopped = true;
         clearInterval(pollingTimer);
+        hidePayingModal(); // ✅
         uni.hideLoading();
         uni.showModal({
           title: "支付失败",
@@ -719,6 +754,7 @@ const startPollingPaymentStatus = (paymentNo) => {
         if (payingTimes > 10) {
           stopped = true;
           clearInterval(pollingTimer);
+          hidePayingModal(); // ✅
           uni.showModal({
             title: "支付结果未知",
             content: "支付仍在处理中，请稍后查看订单",
@@ -732,6 +768,7 @@ const startPollingPaymentStatus = (paymentNo) => {
       if (times > 15) {
         stopped = true;
         clearInterval(pollingTimer);
+        hidePayingModal(); // ✅
         uni.hideLoading();
         uni.showModal({
           title: "支付结果未知",
@@ -744,6 +781,7 @@ const startPollingPaymentStatus = (paymentNo) => {
       if (times > 15) {
         stopped = true;
         clearInterval(pollingTimer);
+        hidePayingModal(); // ✅
       }
     }
   }, 2000);
@@ -1033,4 +1071,54 @@ onUnload(() => {
     box-shadow: 1px 1px 3px rgba(219, 63, 96, 0.4);
   }
 }
+
+//----------------------------
+.paying-modal {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.55);
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.paying-content {
+  background: #fff;
+  border-radius: 16rpx;
+  padding: 48rpx 40rpx;
+  width: 560rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.loading-spinner {
+  width: 60rpx;
+  height: 60rpx;
+  border: 6rpx solid #eee;
+  border-top-color: #fa436a;
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+  margin-bottom: 32rpx;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.paying-text {
+  font-size: 32rpx;
+  color: #333;
+  font-weight: 500;
+  margin-bottom: 12rpx;
+}
+
+.paying-tips {
+  font-size: 24rpx;
+  color: #999;
+}
+//----------------------------
 </style>

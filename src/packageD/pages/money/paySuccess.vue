@@ -40,29 +40,42 @@
 import { ref, onMounted } from "vue";
 import { onLoad } from "@dcloudio/uni-app";
 import OmsOrderDetailAPI from "@/packageD/api/oms/orderDetail";
-import { PaymentStatusEnum, PaymentStatusLabel } from "@/packageD/enums/PaymentStatusEnum";
-// 如果需要，可以定义响应式数据
-// const someData = ref('');
-// 响应式数据定义
-// 使用 ref 定义单个响应式对象
 const orderSn = ref(""); // 订单编号
 const paymentAmount = ref(0);
+const channel = ref < number > 1; // 渠道标识
+/** ✅ 必须在 onLoad 之前定义 */
+const loadOrderDetail = async () => {
+  try {
+    uni.showLoading({ title: "加载订单信息...", mask: true });
+
+    // ✅ 确认你接口里真实的方法名
+    const res = await OmsOrderDetailAPI.getOmsOrderDetail(orderSn.value, channel.value);
+
+    // ✅ 金额唯一来源
+    paymentAmount.value = Number(res.paymentAmount || 0);
+
+    console.log("订单详情加载成功:", res);
+  } catch (err) {
+    console.error("订单详情加载失败:", err);
+    uni.showToast({
+      title: "订单信息查询失败",
+      icon: "none",
+    });
+  } finally {
+    uni.hideLoading();
+  }
+};
 
 // 页面加载钩子
 onLoad(async (options) => {
   console.log("支付成功页面加载，参数:", options);
-  // 这里可以处理页面参数，比如订单号、金额等
 
-  // 从 URL 参数直接取，不调接口
   orderSn.value = options.orderSn || "";
   if (!orderSn.value) {
     uni.showToast({ title: "订单号不存在", icon: "none" });
     return;
   }
-
-  if (options.paymentAmount) {
-    paymentAmount.value = Number(options.paymentAmount) / 100; // 分转元
-  }
+  await loadOrderDetail();
 });
 
 /**
