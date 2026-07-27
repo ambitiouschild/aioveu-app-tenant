@@ -8,7 +8,12 @@
       ></image>
       <view v-if="hasLogin" class="empty-tips">
         空空如也
-        <navigator class="navigator" v-if="hasLogin" url="../index/index" open-type="switchTab">
+        <navigator
+          class="navigator"
+          v-if="hasLogin"
+          url="../category/category"
+          open-type="switchTab"
+        >
           随便逛逛>
         </navigator>
       </view>
@@ -181,7 +186,6 @@ const checkedItemCount = computed(() => {
   return cartItemList.value.filter((item) => item.checked).length;
 });
 
-
 import {
   onShareAppMessage,
   onShareTimeline,
@@ -193,7 +197,7 @@ import { SHARE_CONFIG } from "@/utils/shareConfig/shareConfig";
 
 // 分享功能
 onShareAppMessage(() => ({
-  title: SHARE_CONFIG.TITLE,  // 统一使用这里的标题
+  title: SHARE_CONFIG.TITLE, // 统一使用这里的标题
   path: "/pages/cart/cart",
   imageUrl: "",
   success: (res) => {
@@ -205,9 +209,9 @@ onShareAppMessage(() => ({
 }));
 
 onShareTimeline(() => ({
-  title: SHARE_CONFIG.TITLE,  // 统一使用这里的标题
-  query: SHARE_CONFIG.DEFAULT_QUERY,  // 统一使用这里的参数
-  imageUrl: SHARE_CONFIG.IMAGE_URL,  // 统一使用这里的图片
+  title: SHARE_CONFIG.TITLE, // 统一使用这里的标题
+  query: SHARE_CONFIG.DEFAULT_QUERY, // 统一使用这里的参数
+  imageUrl: SHARE_CONFIG.IMAGE_URL, // 统一使用这里的图片
   success: (res) => {
     console.log("分享到朋友圈成功", res);
   },
