@@ -42,7 +42,7 @@ import { onLoad } from "@dcloudio/uni-app";
 import OmsOrderDetailAPI from "@/packageD/api/oms/orderDetail";
 const orderSn = ref(""); // 订单编号
 const paymentAmount = ref(0);
-const channel = ref < number > 1; // 渠道标识
+const channel = ref(1); // 渠道标识
 /** ✅ 必须在 onLoad 之前定义 */
 const loadOrderDetail = async () => {
   try {

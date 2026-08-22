@@ -199,6 +199,7 @@ const navList = ref([
     loadingType: "more",
     orderList: [],
     loaded: false,
+    pageNum: 1, // ✅
   },
   {
     status: 1, // 待发货
@@ -206,6 +207,7 @@ const navList = ref([
     loadingType: "more",
     orderList: [],
     loaded: false,
+    pageNum: 1, // ✅
   },
   {
     status: 2, // 已发货
@@ -213,6 +215,7 @@ const navList = ref([
     loadingType: "more",
     orderList: [],
     loaded: false,
+    pageNum: 1, // ✅
   },
   {
     status: 3, // 已完成
@@ -220,6 +223,7 @@ const navList = ref([
     loadingType: "more",
     orderList: [],
     loaded: false,
+    pageNum: 1, // ✅
   },
   {
     status: 4, // 4已取消
@@ -227,6 +231,7 @@ const navList = ref([
     loadingType: "more",
     orderList: [],
     loaded: false,
+    pageNum: 1, // ✅
   },
   {
     status: 5, // 5售后中
@@ -234,6 +239,7 @@ const navList = ref([
     loadingType: "more",
     orderList: [],
     loaded: false,
+    pageNum: 1, // ✅
   },
 ]);
 
@@ -369,7 +375,7 @@ const loadData = async (source) => {
     return;
   }
 
-  const statusValue = navItem.status === 0 ? navItem.status : navItem.status;
+  const statusValue = navItem.status;
   console.log("status是多少：", statusValue);
 
   try {
@@ -378,7 +384,7 @@ const loadData = async (source) => {
 
     // 构建请求参数
     const params = {
-      pageNum: pageNum.value,
+      pageNum: navItem.pageNum, // ✅
       pageSize: pageSize.value,
       status: statusValue,
     };
@@ -416,7 +422,7 @@ const loadData = async (source) => {
       } else {
         // 还有更多数据
         navItem.loadingType = "more";
-        pageNum.value += 1;
+        navItem.pageNum++; // ✅
         console.log("还有更多数据，页码增加到:", pageNum.value);
       }
     } else {
@@ -461,8 +467,13 @@ const changeTab = (e) => {
   // 更新当前标签索引
   tabCurrentIndex.value = newIndex;
 
+  const navItem = navList.value[newIndex];
+  // ✅ 关键：重置加载状态
   // 重置页码
-  pageNum.value = 1;
+  navItem.pageNum = 1; // ✅
+  navItem.loaded = false;
+  navItem.loadingType = "more";
+  navItem.orderList = [];
 
   // 加载新标签的数据
   loadData("tabChange");
@@ -483,7 +494,12 @@ const tabClick = (index) => {
   tabCurrentIndex.value = index;
 
   // 重置页码
-  pageNum.value = 1;
+  const navItem = navList.value[index];
+  // ✅ 关键：重置
+  navItem.pageNum = 1; // ✅
+  navItem.loaded = false;
+  navItem.loadingType = "more";
+  navItem.orderList = [];
 
   // 加载新标签的数据
   loadData("tabClick");
