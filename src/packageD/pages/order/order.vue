@@ -17,7 +17,7 @@
     <!-- 滑动切换内容区域 -->
     <swiper :current="tabCurrentIndex" class="swiper-box" :duration="300" @change="changeTab">
       <!-- 每个标签对应的内容 -->
-      <swiper-item class="tab-content" v-for="(tabItem, tabIndex) in navList" :key="tabIndex">
+      <swiper-item class="tab-content" v-for="(tabItem, tabIndex) in navList" :key="tabItem.status">
         <!--        你设置了 @scrolltolower="loadData"事件，每次滚动到底部都会触发 loadData，但没有检查是否已经加载完毕。需要添加加载状态检查和分页控制。-->
         <scroll-view class="list-scroll-content" scroll-y @scrolltolower="loadData">
           <!-- 空白页：当没有订单数据时显示 -->
@@ -474,7 +474,7 @@ const changeTab = (e) => {
   navItem.loaded = false;
   navItem.loadingType = "more";
   navItem.orderList = [];
-
+  nextTick(); // ✅ 加这个
   // 加载新标签的数据
   loadData("tabChange");
 };
@@ -500,7 +500,7 @@ const tabClick = (index) => {
   navItem.loaded = false;
   navItem.loadingType = "more";
   navItem.orderList = [];
-
+  nextTick(); // ✅ 加这个
   // 加载新标签的数据
   loadData("tabClick");
 };
