@@ -1,4 +1,5 @@
 import request from '@/utils/request'
+import { OrderStatusEnum } from "@/packageD/enums/OrderStatusEnum";
 
 const OMSORDERDETAIL_BASE_URL = "/aioveu/api/v8/app/oms/orders";
 const OMSORDERITEM_BASE_URL = "/aioveu/api/v8/app/oms/oms-order-item";
@@ -108,7 +109,7 @@ export type OrderDetailState = OrderDetail & {
 export interface OrderDetail {
   id: number | null;
   orderSn: string;
-  status: number;
+  status: OrderStatusEnum;
   statusDesc: string;
   createTime: string;
   payTime: string;

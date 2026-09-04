@@ -1,15 +1,15 @@
 <template>
   <view class="order-detail-page">
     <!-- 顶部状态栏 -->
-    <view class="status-section" :class="OrderStatusClass[orderDetail.status]">
+    <view class="status-section" :class="OrderDetailStatusClass[orderDetail.status]">
       <view class="status-icon">
         <view v-if="orderDetail.status === OrderStatusEnum.UNPAID" class="icon pending">⏳</view>
         <view v-if="orderDetail.status === OrderStatusEnum.PAID" class="icon paid">✅</view>
         <view v-if="orderDetail.status === OrderStatusEnum.SHIPPED" class="icon shipped">🚚</view>
-        <view v-if="orderDetail.status === OrderStatusEnum.COMPLETE" class="icon completed">
+        <view v-if="orderDetail.status === OrderStatusEnum.COMPLETED" class="icon completed">
           🎉
         </view>
-        <view v-if="orderDetail.status === OrderStatusEnum.CANCELED" class="icon cancelled">
+        <view v-if="orderDetail.status === OrderStatusEnum.CANCELLED" class="icon cancelled">
           ❌
         </view>
         <view v-if="orderDetail.status === OrderStatusEnum.CLOSED" class="icon refunded">🚫</view>
@@ -147,7 +147,7 @@
         </template>
 
         <!-- 已完成 -->
-        <template v-if="orderDetail.status === OrderStatusEnum.COMPLETE">
+        <template v-if="orderDetail.status === OrderStatusEnum.COMPLETED">
           <button v-if="!orderDetail.isCommented" class="btn secondary" @click="goToComment">
             评价商品
           </button>
@@ -216,19 +216,15 @@ import { listOrdersWithPage } from "@/packageD/api/oms/order";
 import {
   OrderStatusEnum,
   OrderStatusLabel,
+  OrderStatusColorMap,
+  OrderDetailStatusClass,
+  OrderStatusNumberMap,
+  normalizeStatus,
   OrderStatusClass,
+  ORDER_STATUS_VALUES,
+  PENDING_STATUSES,
 } from "@/packageD/enums/OrderStatusEnum";
 // ===================== 常量 =====================
-// ✅ 纯运行时数组（零 TS 语法）
-const ORDER_STATUS_VALUES = [
-  OrderStatusEnum.UNPAID,
-  OrderStatusEnum.PAID,
-  OrderStatusEnum.SHIPPED,
-  OrderStatusEnum.COMPLETE,
-  OrderStatusEnum.CANCELED,
-  OrderStatusEnum.CLOSED,
-  OrderStatusEnum.SERVICING,
-];
 
 // ✅ 正确写法（uni-app 100% 不报错）
 const isValidOrderStatus = (v: any) => {
@@ -245,7 +241,7 @@ const channel = ref<number>(1); // 渠道标识
 const orderDetail = ref<OrderDetailState>({
   id: null,
   orderSn: "",
-  status: OrderStatusEnum.UNPAID,
+  status: OrderStatusEnum.UNPAID, // ← 修复：用枚举默认值，不再引用不存在的 data
   statusDesc: "",
   createTime: "",
   payTime: "",
@@ -358,12 +354,13 @@ const loadOrderDetail = async () => {
       : null;
 
     // 赋值（所有字段类型全部对齐）
+    // ✅ 关键修复：用 normalizeStatus 把后端数字转成枚举
     orderDetail.value = {
       id: data.id ?? null,
       orderSn: data.orderSn ?? "",
       status:
-        data.status != null && isValidOrderStatus(data.status)
-          ? data.status
+        data.status != null
+          ? normalizeStatus(data.status) // ← 修复：数字 0 → "UNPAID"
           : OrderStatusEnum.UNPAID,
       statusDesc: data.statusDesc ?? "",
       createTime: data.createTime ?? "",
