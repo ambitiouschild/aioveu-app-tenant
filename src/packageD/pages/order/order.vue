@@ -15,145 +15,180 @@
     </view>
 
     <!-- 滑动切换内容区域 -->
-    <swiper :current="tabCurrentIndex" class="swiper-box" :duration="300" @change="changeTab">
-      <!-- 每个标签对应的内容 -->
-      <swiper-item class="tab-content" v-for="(tabItem, tabIndex) in navList" :key="tabItem.status">
-        <!--        你设置了 @scrolltolower="loadData"事件，每次滚动到底部都会触发 loadData，但没有检查是否已经加载完毕。需要添加加载状态检查和分页控制。-->
-        <scroll-view class="list-scroll-content" scroll-y @scrolltolower="loadData">
-          <!-- 空白页：当没有订单数据时显示 -->
-          <empty v-if="tabItem.loaded === true && tabItem.orderList.length === 0"></empty>
+    <!-- ✅ 不用 swiper 了，直接 v-if 切换 -->
+    <!-- ✅ 只有当前 tab 才渲染 -->
+    <view v-for="(tabItem, tabIdx) in navList" :key="tabItem.status">
+      <!-- 内层：条件渲染 -->
+      <view class="tab-content" v-if="tabCurrentIndex === tabIdx">
+        <!-- ✅ 唯一根节点包裹 -->
+        <view class="tab-wrapper">
+          <!--          <view style="background: yellow; padding: 10px">-->
+          <!--            调试: tabCurrentIndex{{ tabCurrentIndex }} len={{ tabItem.orderList.length }} loaded={{-->
+          <!--              tabItem.loaded-->
+          <!--            }}-->
+          <!--          </view>-->
 
-          <!-- 订单列表：遍历当前标签的订单数据 -->
-          <view v-for="(order, index) in tabItem.orderList" :key="index" class="order-item">
-            <!-- 订单顶部信息：时间、状态、操作按钮 -->
-            <view class="i-top b-b">
-              <text class="time">{{ formatTime(order.createTime) }}</text>
-
-              <!-- 如果有退款状态，优先显示退款状态 -->
-              <text
-                v-if="order.refundStatus && order.refundStatus !== 0"
-                class="status"
-                :style="{ color: getAfterSaleStatusColor(order.refundStatus) }"
-              >
-                {{ getAfterSaleStatusText(order.refundStatus) }}
-              </text>
-
-              <!--              给不同订单状态设置不同的颜色-->
-              <!-- 否则显示订单状态 -->
-              <text v-else class="status" :style="{ color: getStatusColor(order.status) }">
-                {{ getOrderStatusText(order.status) }}
-              </text>
-
-              <!-- 已关闭订单显示删除按钮 -->
-              <text
-                v-if="order.status === 5 || order.status === 6"
-                class="del-btn yticon icon-iconfontshanchu1"
-                @click="deleteOrder(order.id)"
-              ></text>
+          <scroll-view
+            class="list-scroll-content"
+            scroll-y
+            :style="{ height: scrollViewHeight }"
+            @scrolltolower="loadData"
+          >
+            <!-- 空白页：当没有订单数据时显示 -->
+            <view
+              v-if="tabItem.loaded === true && tabItem.orderList.length === 0"
+              style="text-align: center; padding-top: 200rpx; color: #999; font-size: 28rpx"
+            >
+              暂无订单
             </view>
 
-            <!-- 整个订单项可点击跳转到详情 -->
-            <view class="order-content" @click="goToOrderDetail(order)">
-              <!-- 多个商品时：横向滚动展示 -->
-              <scroll-view
-                v-if="order.orderItems && order.orderItems.length > 1"
-                class="goods-box"
-                scroll-x
-              >
-                <view
-                  v-for="(orderItem, itemIndex) in order.orderItems"
-                  :key="itemIndex"
-                  class="goods-item"
-                >
-                  <image class="goods-img" :src="orderItem.picUrl" mode="aspectFill"></image>
-                </view>
-              </scroll-view>
+            <!-- 订单列表：遍历当前标签的订单数据 -->
+            <view v-for="(order, index) in tabItem.orderList" :key="order.id" class="order-item">
+              <!-- 订单顶部信息：时间、状态、操作按钮 -->
+              <view class="i-top b-b">
+                <text class="time">{{ formatTime(order.createTime) }}</text>
 
-              <!-- 单个商品时：详细展示商品信息 -->
-              <view
-                v-if="order.orderItems && order.orderItems.length === 1"
-                class="goods-box-single"
-              >
-                <view
-                  v-for="(orderItem, itemIndex) in order.orderItems"
-                  :key="itemIndex"
-                  class="goods-item-single"
+                <!-- 如果有退款状态，优先显示退款状态 -->
+                <text
+                  v-if="order.refundStatus && order.refundStatus !== 0"
+                  class="status"
+                  :style="{ color: getAfterSaleStatusColor(order.refundStatus) }"
                 >
-                  <image class="goods-img" :src="orderItem.picUrl" mode="aspectFill"></image>
-                  <view class="right">
-                    <text class="title clamp">{{ orderItem.spuName || "商品" }}</text>
-                    <text class="attr-box">
-                      {{ orderItem.skuName || "" }} x {{ orderItem.quantity || 1 }}
-                    </text>
-                    <text class="price">¥{{ formatMoney(orderItem.price) }}</text>
+                  {{ getAfterSaleStatusText(order.refundStatus) }}
+                </text>
+
+                <!--              给不同订单状态设置不同的颜色-->
+                <!-- 否则显示订单状态 -->
+                <text v-else class="status" :style="{ color: getStatusColor(order.status) }">
+                  {{ getOrderStatusText(order.status) }}
+                </text>
+
+                <!-- 已关闭订单显示删除按钮 -->
+                <text
+                  v-if="order.status === 5 || order.status === 6"
+                  class="del-btn yticon icon-iconfontshanchu1"
+                  @click="deleteOrder(order.id)"
+                ></text>
+              </view>
+
+              <!-- 整个订单项可点击跳转到详情 -->
+              <view class="order-content" @click="goToOrderDetail(order)">
+                <!-- 多个商品时：横向滚动展示 -->
+                <scroll-view
+                  v-if="order.orderItems && order.orderItems.length > 1"
+                  class="goods-box"
+                  scroll-x
+                >
+                  <view
+                    v-for="(orderItem, itemIndex) in order.orderItems"
+                    :key="itemIndex"
+                    class="goods-item"
+                  >
+                    <image class="goods-img" :src="orderItem.picUrl" mode="aspectFill"></image>
+                  </view>
+                </scroll-view>
+
+                <!-- 单个商品时：详细展示商品信息 -->
+                <view
+                  v-if="order.orderItems && order.orderItems.length === 1"
+                  class="goods-box-single"
+                >
+                  <view
+                    v-for="(orderItem, itemIndex) in order.orderItems"
+                    :key="itemIndex"
+                    class="goods-item-single"
+                  >
+                    <image class="goods-img" :src="orderItem.picUrl" mode="aspectFill"></image>
+                    <view class="right">
+                      <text class="title clamp">{{ orderItem.spuName || "商品" }}</text>
+                      <text class="attr-box">
+                        {{ orderItem.skuName || "" }} x {{ orderItem.quantity || 1 }}
+                      </text>
+                      <text class="price">¥{{ formatMoney(orderItem.price) }}</text>
+                    </view>
                   </view>
                 </view>
+
+                <!-- 订单价格汇总 -->
+                <view class="price-box">
+                  共
+                  <text class="num">{{ order.totalQuantity }}</text>
+                  件商品 实付款
+                  <text class="price">¥{{ formatMoney(order.paymentAmount) }}</text>
+                </view>
               </view>
 
-              <!-- 订单价格汇总 -->
-              <view class="price-box">
-                共
-                <text class="num">{{ order.totalQuantity }}</text>
-                件商品 实付款
-                <text class="price">¥{{ formatMoney(order.paymentAmount) }}</text>
+              <!-- 订单操作按钮区域 -->
+              <view class="action-box b-t" v-if="order.status === 1">
+                <!-- 新增：查看详情按钮 -->
+                <button class="action-btn secondary" @click="goToOrderDetail(order)">
+                  查看详情
+                </button>
+                <button class="action-btn" @click="cancelOrder(order)">取消订单</button>
+                <button class="action-btn recom" @click="doPay(order)">立即支付</button>
+              </view>
+
+              <!-- ✅ 新增：待发货状态显示申请退款按钮 -->
+              <view class="action-box b-t" v-else-if="order.status === 2">
+                <!-- 新增：查看详情按钮 -->
+                <button class="action-btn secondary" @click="goToOrderDetail(order)">
+                  查看详情
+                </button>
+                <button class="action-btn" @click="applyRefund(order)">申请退款</button>
+              </view>
+
+              <!-- ✅ 新增：已发货状态显示申请退款/退货按钮 -->
+              <view class="action-box b-t" v-else-if="order.status === 3">
+                <!-- 新增：查看详情按钮 -->
+                <button class="action-btn secondary" @click="goToOrderDetail(order)">
+                  查看详情
+                </button>
+                <button class="action-btn" @click="applyRefund(order, 'refund')">申请退款</button>
+                <button class="action-btn recom" @click="applyRefund(order, 'return')">
+                  申请退货
+                </button>
+              </view>
+
+              <!-- ✅ 新增：已完成状态显示申请售后按钮 -->
+              <view
+                class="action-box b-t"
+                v-else-if="order.status === 4 && canApplyAfterSale(order)"
+              >
+                <!-- 新增：查看详情按钮 -->
+                <button class="action-btn secondary" @click="goToOrderDetail(order)">
+                  查看详情
+                </button>
+                <button class="action-btn" @click="applyAfterSale(order)">申请售后</button>
+              </view>
+
+              <!-- ✅ 新增：已关闭/已取消状态 -->
+              <view class="action-box b-t" v-else-if="order.status === 5 || order.status === 6">
+                <!-- 新增：查看详情按钮 -->
+                <button class="action-btn secondary" @click="goToOrderDetail(order)">
+                  查看详情
+                </button>
+
+                <button class="action-btn" @click="deleteOrder(order.id)">删除订单</button>
+              </view>
+
+              <!-- ✅ 新增：其他状态（如已完成但不可申请售后） -->
+              <view class="action-box b-t" v-else-if="order.status === 4">
+                <!-- 新增：查看详情按钮 -->
+                <button class="action-btn secondary" @click="goToOrderDetail(order)">
+                  查看详情
+                </button>
               </view>
             </view>
 
-            <!-- 订单操作按钮区域 -->
-            <view class="action-box b-t" v-if="order.status === 1">
-              <!-- 新增：查看详情按钮 -->
-              <button class="action-btn secondary" @click="goToOrderDetail(order)">查看详情</button>
-              <button class="action-btn" @click="cancelOrder(order)">取消订单</button>
-              <button class="action-btn recom" @click="doPay(order)">立即支付</button>
-            </view>
-
-            <!-- ✅ 新增：待发货状态显示申请退款按钮 -->
-            <view class="action-box b-t" v-else-if="order.status === 2">
-              <!-- 新增：查看详情按钮 -->
-              <button class="action-btn secondary" @click="goToOrderDetail(order)">查看详情</button>
-              <button class="action-btn" @click="applyRefund(order)">申请退款</button>
-            </view>
-
-            <!-- ✅ 新增：已发货状态显示申请退款/退货按钮 -->
-            <view class="action-box b-t" v-else-if="order.status === 3">
-              <!-- 新增：查看详情按钮 -->
-              <button class="action-btn secondary" @click="goToOrderDetail(order)">查看详情</button>
-              <button class="action-btn" @click="applyRefund(order, 'refund')">申请退款</button>
-              <button class="action-btn recom" @click="applyRefund(order, 'return')">
-                申请退货
-              </button>
-            </view>
-
-            <!-- ✅ 新增：已完成状态显示申请售后按钮 -->
-            <view class="action-box b-t" v-else-if="order.status === 4 && canApplyAfterSale(order)">
-              <!-- 新增：查看详情按钮 -->
-              <button class="action-btn secondary" @click="goToOrderDetail(order)">查看详情</button>
-              <button class="action-btn" @click="applyAfterSale(order)">申请售后</button>
-            </view>
-
-            <!-- ✅ 新增：已关闭/已取消状态 -->
-            <view class="action-box b-t" v-else-if="order.status === 5 || order.status === 6">
-              <!-- 新增：查看详情按钮 -->
-              <button class="action-btn secondary" @click="goToOrderDetail(order)">查看详情</button>
-
-              <button class="action-btn" @click="deleteOrder(order.id)">删除订单</button>
-            </view>
-
-            <!-- ✅ 新增：其他状态（如已完成但不可申请售后） -->
-            <view class="action-box b-t" v-else-if="order.status === 4">
-              <!-- 新增：查看详情按钮 -->
-              <button class="action-btn secondary" @click="goToOrderDetail(order)">查看详情</button>
-            </view>
-          </view>
-
-          <!-- 加载更多组件 -->
-          <uni-load-more
-            :status="tabItem.loadingType"
-            @clickLoadMore="clickLoadMore"
-          ></uni-load-more>
-        </scroll-view>
-      </swiper-item>
-    </swiper>
+            <!-- 加载更多组件 -->
+            <uni-load-more
+              :status="tabItem.loadingType"
+              @clickLoadMore="clickLoadMore"
+            ></uni-load-more>
+          </scroll-view>
+        </view>
+      </view>
+    </view>
   </view>
 </template>
 
@@ -163,8 +198,6 @@
 // ==========================================
 import { ref, computed, onMounted, watch, nextTick } from "vue";
 import { onLoad, onShow, onHide } from "@dcloudio/uni-app";
-// import uniLoadMore from '@/components/uni-load-more/uni-load-more.vue';
-import empty from "@/components/empty";
 import {
   cancelOrder as cancelOrderApi,
   deleteOrder as deleteOrderApi,
@@ -173,7 +206,15 @@ import {
   applyRefund as applyRefundApi,
   getRefundDetail,
 } from "@/packageD/api/oms/order";
-
+import {
+  OrderStatusEnum,
+  OrderStatusLabel,
+  OrderStatusColorMap,
+  OrderStatusClass,
+  ORDER_STATUS_VALUES,
+  PENDING_STATUSES,
+} from "@/packageD/enums/OrderStatusEnum";
+import uniLoadMore from "@/packageD/components/uni-load-more/uni-load-more.vue";
 // ==========================================
 // 响应式数据定义
 // ==========================================
@@ -182,7 +223,7 @@ const pageSize = ref(10); // 每页显示数量
 const reload = ref(false); // 是否重新加载
 const status = ref("more"); // 加载状态
 const tabCurrentIndex = ref(0); // 当前选中的标签索引
-
+const scrollViewHeight = ref("0px");
 /*简化后的优势：
 1.状态清晰：只有6个核心状态
 2.数字连续：1-6，便于理解和维护
@@ -191,68 +232,76 @@ const tabCurrentIndex = ref(0); // 当前选中的标签索引
 5.前端友好：状态码简单，便于前端处理
 6.业务逻辑清晰：状态流转规则明确*/
 
+onMounted(() => {
+  const systemInfo = uni.getSystemInfoSync();
+  // navbar 高度 40px + 可能的状态栏
+  const statusBarHeight = systemInfo.statusBarHeight || 0;
+  // 在小程序里，100vh 实际 = systemInfo.screenHeight
+  // 减去 navbar(40px) 和 状态栏
+  const availableHeight = systemInfo.windowHeight - 40 - statusBarHeight;
+  scrollViewHeight.value = availableHeight + "px";
+  console.log("scroll-view 高度设为:", scrollViewHeight.value);
+});
+
 // 导航标签列表
 const navList = ref([
   {
-    status: 0, // 待付款
+    status: OrderStatusEnum.UNPAID, // 0待付款
     text: "待付款",
     loadingType: "more",
     orderList: [],
     loaded: false,
-    pageNum: 1, // ✅
+    pageNum: 1,
   },
   {
-    status: 1, // 待发货
+    status: OrderStatusEnum.PAID, // 1待发货
     text: "待发货",
     loadingType: "more",
     orderList: [],
     loaded: false,
-    pageNum: 1, // ✅
+    pageNum: 1,
   },
   {
-    status: 2, // 已发货
+    status: OrderStatusEnum.SHIPPED, // 2已发货
     text: "已发货",
     loadingType: "more",
     orderList: [],
     loaded: false,
-    pageNum: 1, // ✅
+    pageNum: 1,
   },
   {
-    status: 3, // 已完成
+    status: OrderStatusEnum.CANCELLED, // 3已完成
     text: "已完成",
     loadingType: "more",
     orderList: [],
     loaded: false,
-    pageNum: 1, // ✅
+    pageNum: 1,
   },
   {
-    status: 4, // 4已取消
+    status: OrderStatusEnum.CANCELLED, // 4已取消
     text: "已取消",
     loadingType: "more",
     orderList: [],
     loaded: false,
-    pageNum: 1, // ✅
+    pageNum: 1,
   },
   {
-    status: 5, // 5售后中
+    status: OrderStatusEnum.CLOSED, // 5已关闭
+    text: "已关闭",
+    loadingType: "more",
+    orderList: [],
+    loaded: false,
+    pageNum: 1,
+  },
+  {
+    status: OrderStatusEnum.SERVICING, // 6售后中
     text: "售后中",
     loadingType: "more",
     orderList: [],
     loaded: false,
-    pageNum: 1, // ✅
+    pageNum: 1,
   },
 ]);
-
-// 订单状态映射 - 使用后端的状态码
-const orderStatusMap = {
-  // 0: "全部订单",
-  0: "待付款",
-  1: "待发货",
-  2: "已发货",
-  3: "已完成",
-  4: "已取消",
-  5: "已关闭",
-};
 
 // 新增：退款类型常量
 const REFUND_TYPE = {
@@ -272,16 +321,6 @@ const refundReasons = ref([
   { value: 7, label: "其他原因" },
 ]);
 
-// 状态颜色映射
-const statusColorMap = {
-  0: "#e6a23c", // 待发货 - 橙色
-  1: "#fa436a", // 待付款 - 红色，突出显示
-  2: "#e6a23c", // 待发货 - 橙色
-  3: "#409eff", // 已发货 - 蓝色
-  4: "#67c23a", // 已完成 - 绿色
-  5: "#909399", // 已关闭 - 灰色
-  6: "#909399", // 已取消 - 灰色
-};
 // ==========================================
 // 生命周期钩子
 // ==========================================
@@ -361,17 +400,31 @@ const goToOrderDetail = (order) => {
  * 加载订单数据
  * @param {string} source - 数据来源标识
  */
-const loadData = async (source) => {
+
+// 在 loadData 外面加一个锁
+let loadingLock = false;
+
+const loadData = async (source, force = false, targetIndex = null) => {
   console.log("加载订单数据, 来源:", source || "初始加载");
 
-  const navItem = currentNavItem.value;
+  if (loadingLock) {
+    console.log("⚠️ 已有请求在进行，跳过");
+    return;
+  }
+
+  // 每次都重新取当前 tab，不要缓存 navItem
+  // 用传入的 index，没有就取当前的
+  const index = targetIndex !== null ? targetIndex : tabCurrentIndex.value;
+  const navItem = navList.value[index];
+
   console.log("导航值是多少：", navItem);
   console.log("当前加载状态:", navItem.loadingType);
   console.log("当前页码:", pageNum.value);
+  if (!navItem) return;
 
   // 防止重复加载 - 增强检查
-  if (navItem.loadingType === "loading" || navItem.loadingType === "noMore") {
-    console.log("正在加载中或已无更多数据，跳过");
+  // 防止重复加载（force 为 true 时跳过检查，用于切换 tab）
+  if (!force && (navItem.loadingType === "loading" || navItem.loadingType === "noMore")) {
     return;
   }
 
@@ -380,11 +433,12 @@ const loadData = async (source) => {
 
   try {
     // 设置加载状态
+    loadingLock = true; // ✅ 加锁
     navItem.loadingType = "loading";
 
     // 构建请求参数
     const params = {
-      pageNum: navItem.pageNum, // ✅
+      pageNum: navItem.pageNum, // ← 用 navItem 自己的
       pageSize: pageSize.value,
       status: statusValue,
     };
@@ -404,12 +458,16 @@ const loadData = async (source) => {
       console.log("获取到订单数据:", orderList.length, "条，总共:", total, "条");
 
       // 更新订单列表
-      if (pageNum.value === 1) {
+      if (navItem.pageNum === 1) {
+        // ← 改成这个
         // 第一页，直接替换
-        navItem.orderList = orderList;
+        // 第一页：直接替换引用，保证响应式
+        navItem.orderList = [...orderList];
+
+        console.log("========================================");
         console.log("第一页，替换订单列表，现在有", orderList.length, "条");
       } else {
-        // 后续页面，追加数据
+        // 后续页面：追加
         navItem.orderList = [...navItem.orderList, ...orderList];
         console.log("追加数据，现在总共:", navItem.orderList.length, "条");
       }
@@ -422,7 +480,7 @@ const loadData = async (source) => {
       } else {
         // 还有更多数据
         navItem.loadingType = "more";
-        navItem.pageNum++; // ✅
+        navItem.pageNum++; // ← 只增自己的
         console.log("还有更多数据，页码增加到:", pageNum.value);
       }
     } else {
@@ -447,6 +505,7 @@ const loadData = async (source) => {
     // 恢复加载状态
     navItem.loadingType = "more";
   } finally {
+    loadingLock = false; // ✅ 解锁
     // 无论成功失败，都隐藏加载状态
     uni.hideLoading();
   }
@@ -455,28 +514,25 @@ const loadData = async (source) => {
 /**
  * 切换标签
  * @param {Object} e - 事件对象
+ * 根因就一个：swiper的 @change在小程序端不可靠，不能依赖它做数据加载。
  */
 const changeTab = (e) => {
-  console.log("标签切换:", e.detail.current);
-
   const newIndex = e.detail.current;
-  if (newIndex === tabCurrentIndex.value) {
-    return;
-  }
+  console.log("手势滑动切换:", newIndex);
+
+  if (newIndex === tabCurrentIndex.value) return;
 
   // 更新当前标签索引
-  tabCurrentIndex.value = newIndex;
+  tabCurrentIndex.value = newIndex; // ✅ 始终设置
 
   const navItem = navList.value[newIndex];
   // ✅ 关键：重置加载状态
   // 重置页码
-  navItem.pageNum = 1; // ✅
   navItem.loaded = false;
   navItem.loadingType = "more";
-  navItem.orderList = [];
-  nextTick(); // ✅ 加这个
+  navItem.pageNum = 1;
   // 加载新标签的数据
-  loadData("tabChange");
+  loadData("tabChange", true, newIndex); // ✅ 去掉 nextTick，直接调
 };
 
 /**
@@ -492,17 +548,12 @@ const tabClick = (index) => {
 
   // 更新当前标签索引
   tabCurrentIndex.value = index;
-
-  // 重置页码
   const navItem = navList.value[index];
-  // ✅ 关键：重置
-  navItem.pageNum = 1; // ✅
   navItem.loaded = false;
   navItem.loadingType = "more";
-  navItem.orderList = [];
-  nextTick(); // ✅ 加这个
-  // 加载新标签的数据
-  loadData("tabClick");
+  navItem.pageNum = 1;
+
+  loadData("tabClick", true, index);
 };
 
 /**
@@ -527,7 +578,11 @@ const deleteOrder = async (orderId) => {
           await deleteOrderApi(orderId);
 
           // 刷新数据
-          await loadData("delete");
+          pageNum.value = 1;
+          currentNavItem.value.orderList = [];
+          currentNavItem.value.loaded = false;
+          currentNavItem.value.loadingType = "more";
+          await loadData();
 
           uni.showToast({
             title: "删除成功",
@@ -567,6 +622,10 @@ const cancelOrder = async (order) => {
           await cancelOrderApi(order.id);
 
           // 刷新数据
+          pageNum.value = 1;
+          currentNavItem.value.orderList = [];
+          currentNavItem.value.loaded = false;
+          currentNavItem.value.loadingType = "more";
           await loadData("cancel");
 
           uni.showToast({
@@ -955,14 +1014,14 @@ const formatMoney = (money) => {
  * @returns {string} 状态文本
  */
 const getOrderStatusText = (status) => {
-  return orderStatusMap[status] || "全部订单";
+  return OrderStatusLabel[status] || "全部订单";
 };
 
 /**
  * 获取状态颜色
  */
 const getStatusColor = (status) => {
-  return statusColorMap[status] || "#909399"; // 默认灰色
+  return OrderStatusColorMap[status] || "#909399"; // 默认灰色
 };
 
 /**
@@ -1015,10 +1074,16 @@ const formatTime = (timeStr) => {
 // ==========================================
 // 页面基础样式
 // ==========================================
-page,
-.content {
-  background: $page-color-base;
+page {
   height: 100%;
+  background: $page-color-base;
+}
+
+.content {
+  display: flex;
+  flex-direction: column;
+  height: 100vh; // ← 关键：用 vh 不用 %
+  background: $page-color-base;
   overflow: hidden;
 }
 
@@ -1027,7 +1092,7 @@ page,
 }
 
 .list-scroll-content {
-  height: 100%;
+  // 去掉 height: 100%，不再靠 CSS 继承   // height 由 JS 通过 :style 设置
   box-sizing: border-box;
 }
 
@@ -1035,6 +1100,7 @@ page,
 // 导航栏样式
 // ==========================================
 .navbar {
+  flex-shrink: 0; // ← 不被压缩
   display: flex;
   height: 40px;
   padding: 0 5px;
@@ -1083,6 +1149,16 @@ page,
 .uni-swiper-item {
   height: auto;
   overflow: hidden;
+}
+
+// ✅ 关键：tab-content 撑满剩余空间
+.tab-content {
+  flex: 1; // ← 占满剩余高度
+  overflow: hidden;
+}
+
+.tab-wrapper {
+  height: 100%;
 }
 
 // ==========================================

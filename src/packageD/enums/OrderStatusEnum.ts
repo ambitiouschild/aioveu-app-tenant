@@ -4,19 +4,19 @@
  */
 export enum OrderStatusEnum {
   /** 待付款 */
-  UNPAID = 0,
-  /** 已付款（待发货） */
-  PAID = 1,
+  UNPAID = "UNPAID",
+  /** 待发货 */
+  PAID = "PAID",
   /** 已发货 */
-  SHIPPED = 2,
+  SHIPPED = "SHIPPED",
   /** 已完成 */
-  COMPLETE = 3,
+  COMPLETED = "COMPLETED",
   /** 已取消 */
-  CANCELED = 4,
+  CANCELLED = "CANCELLED",
   /** 已关闭 */
-  CLOSED = 5,
+  CLOSED = "CLOSED",
   /** 售后中 */
-  SERVICING = 6,
+  SERVICING = "SERVICING",
 }
 
 /**
@@ -24,10 +24,10 @@ export enum OrderStatusEnum {
  */
 export const OrderStatusLabel: Record<OrderStatusEnum, string> = {
   [OrderStatusEnum.UNPAID]: "待付款",
-  [OrderStatusEnum.PAID]: "已付款（待发货）",
+  [OrderStatusEnum.PAID]: "待发货",
   [OrderStatusEnum.SHIPPED]: "已发货",
-  [OrderStatusEnum.COMPLETE]: "已完成",
-  [OrderStatusEnum.CANCELED]: "已取消",
+  [OrderStatusEnum.COMPLETED]: "已完成",
+  [OrderStatusEnum.CANCELLED]: "已取消",
   [OrderStatusEnum.CLOSED]: "已关闭",
   [OrderStatusEnum.SERVICING]: "售后中",
 };
@@ -36,11 +36,54 @@ export const OrderStatusLabel: Record<OrderStatusEnum, string> = {
  * 订单状态 → CSS 类名
  */
 export const OrderStatusClass: Record<OrderStatusEnum, string> = {
-  [OrderStatusEnum.UNPAID]: "unpaid",
-  [OrderStatusEnum.PAID]: "paid",
+  [OrderStatusEnum.UNPAID]: "pending-payment",
+  [OrderStatusEnum.PAID]: "pending-ship",
   [OrderStatusEnum.SHIPPED]: "shipped",
-  [OrderStatusEnum.COMPLETE]: "completed",
-  [OrderStatusEnum.CANCELED]: "cancelled",
+  [OrderStatusEnum.COMPLETED]: "completed",
+  [OrderStatusEnum.CANCELLED]: "cancelled",
   [OrderStatusEnum.CLOSED]: "closed",
   [OrderStatusEnum.SERVICING]: "servicing",
 };
+
+/**
+ * 订单状态 → 状态颜色映射
+ */
+export const OrderStatusColorMap: Record<OrderStatusEnum, string> = {
+  [OrderStatusEnum.UNPAID]: "#fa436a", // 待付款 - 红色，突出显示
+  [OrderStatusEnum.PAID]: "#e6a23c", // 待发货 - 橙色
+  [OrderStatusEnum.SHIPPED]: "#409eff", // 已发货 - 蓝色
+  [OrderStatusEnum.COMPLETED]: "#67c23a", // 已完成 - 绿色
+  [OrderStatusEnum.CANCELLED]: "#909399", // 已取消 - 灰色
+  [OrderStatusEnum.CLOSED]: "#909399", // 已关闭 - 灰色
+  [OrderStatusEnum.SERVICING]: "#67c23a", // 已完成 - 绿色
+};
+
+// 状态颜色映射
+const statusColorMap = {
+  0: "#e6a23c", // 待发货 - 橙色
+  1: "#fa436a", // 待付款 - 红色，突出显示
+  2: "#e6a23c", // 待发货 - 橙色
+  3: "#409eff", // 已发货 - 蓝色
+  4: "#67c23a", // 已完成 - 绿色
+  5: "#909399", // 已关闭 - 灰色
+  6: "#909399", // 已取消 - 灰色
+};
+
+/**
+ * 订单状态数值数组（uni-app 最安全用法）
+ */
+export const ORDER_STATUS_VALUES = [
+  OrderStatusEnum.UNPAID,
+  OrderStatusEnum.PAID,
+  OrderStatusEnum.SHIPPED,
+  OrderStatusEnum.COMPLETED,
+  OrderStatusEnum.CANCELLED,
+  OrderStatusEnum.CLOSED,
+  OrderStatusEnum.SERVICING,
+];
+
+export const PENDING_STATUSES = [
+  OrderStatusEnum.UNPAID,
+  OrderStatusEnum.PAID,
+  OrderStatusEnum.SERVICING,
+];
