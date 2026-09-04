@@ -51,8 +51,8 @@ const loadOrderDetail = async () => {
     // ✅ 确认你接口里真实的方法名
     const res = await OmsOrderDetailAPI.getOmsOrderDetail(orderSn.value, channel.value);
 
-    // ✅ 金额唯一来源
-    paymentAmount.value = Number(res.paymentAmount || 0);
+    // ✅ 金额唯一来源 后端返回的是「分」→ 前端除以 100（最常见）    // ✅ 分 → 元
+    paymentAmount.value = Number(res.paymentAmount || 0) / 100;
 
     console.log("订单详情加载成功:", res);
   } catch (err) {
