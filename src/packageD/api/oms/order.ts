@@ -7,7 +7,7 @@ const OMSORDER_BASE_URL = "/aioveu/api/v8/app/oms/orders";
 // 订单列表
 export function listOrdersWithPage(params :any) {
 	return request({
-    url: `${OMSORDER_BASE_URL}`,
+    url: `${OMSORDER_BASE_URL}/myOrders`,
     method: "POST",
     data: params,
     header: {
