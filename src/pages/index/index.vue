@@ -265,9 +265,9 @@ const defaultCateIcon = "https://cdn.aioveu.com/aioveu/aioveu-server/avatar/avat
 const defaultCarouselList = ref([
   {
     id: 1,
-    title: "小王",
+    title: "故宫红墙",
     imageUrl:
-      "https://cdn.aioveu.com/aioveu/1001/image/20260407/c43dd45d2225419ea807a8b4f592dd30.png",
+      "https://cdn.aioveu.com/aioveu/1001/image/20260407/40afb716aaca49ac83628826f0f830a6.png",
   },
   {
     id: 2,
@@ -317,7 +317,6 @@ onMounted(() => {
 
   loadData();
 });
-
 
 //在 uni-app 中，onPullDownRefresh是全局函数，直接从 uni-app框架中导入，不需要手动导入。
 // 下拉刷新 - 这是全局函数
