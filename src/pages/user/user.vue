@@ -1,18 +1,31 @@
 <template>
   <view class="container">
+    <!-- 完善资料弹窗 -->
+    <auth-profile-popup
+      ref="profilePopupRef"
+      :visible="showProfilePopup"
+      @close="closeProfilePopup"
+      @confirm="onProfileConfirm"
+    />
+
+    <!-- 登录弹窗 -->
+    <auth-login-popup
+      :visible="showLoginPopup"
+      @close="closeLoginPopup"
+      @success="onLoginSuccess"
+      @phone-login="onPhoneLogin"
+    />
+
     <view class="user-section">
       <!--        src="https://cdn.aioveu.com/aioveu/aioveu-server/pages/user/user-bg2.png"-->
-<!--      红墙2_760x500-->
-<!--      src="https://cdn.aioveu.com/aioveu/1001/image/20260407/bc34e9bad08940ef8d9dc58e666f088b.png"-->
+      <!--      红墙2_760x500-->
+      <!--      src="https://cdn.aioveu.com/aioveu/1001/image/20260407/bc34e9bad08940ef8d9dc58e666f088b.png"-->
       <image
         class="bg"
         src="https://cdn.aioveu.com/aioveu/1001/image/20260407/4f6a871430254e9381c114b0d46bbcac.png"
       ></image>
       <view class="user-info-box">
-        <view
-          class="portrait-box"
-          @click="hasLogin == false && navTo('/packageA/pages/login/login')"
-        >
+        <view class="portrait-box" @click="hasLogin == false && openLoginPopup()">
           <image class="portrait" :src="avatarUrl" />
         </view>
         <view class="info-box">
@@ -135,8 +148,97 @@ import listCell from "@/components/mix-list-cell";
 import { useUserStore } from "@/store";
 import { formatMoney } from "@/utils/format";
 
+import AuthProfilePopup from "@/components/auth-profile-popup/auth-profile-popup.vue";
+
 const userStore = useUserStore();
 
+//------------------------------
+// 弹窗控制
+const showProfilePopup = ref(false);
+const profilePopupRef = ref(null);
+// 打开弹窗（在需要完善资料时调用）
+const openProfilePopup = () => {
+  showProfilePopup.value = true;
+};
+
+// 关闭
+const closeProfilePopup = () => {
+  showProfilePopup.value = false;
+  profilePopupRef.value?.reset?.();
+};
+
+// 提交完善资料
+const onProfileConfirm = async (data) => {
+  try {
+    uni.showLoading({ title: "保存中...", mask: true });
+    // TODO: 调你后端接口，保存昵称/头像/手机号
+    // data.phoneCode 可交给后端换取真实手机号
+    // await userStore.completeProfile(data);
+
+    // 本地回显
+    if (userStore.userInfo) {
+      userStore.userInfo.nickName = data.nickName;
+      userStore.userInfo.avatarUrl = data.avatarUrl;
+      if (data.mobile) userStore.userInfo.mobile = data.mobile;
+    }
+    uni.showToast({ title: "保存成功", icon: "success" });
+    closeProfilePopup();
+  } catch (e) {
+    uni.showToast({ title: "保存失败", icon: "none" });
+  } finally {
+    uni.hideLoading();
+  }
+};
+
+// 登录后判断是否需要弹窗（在你的登录流程里调用）
+const checkNeedCompleteProfile = () => {
+  const info = userStore.userInfo;
+  if (!info) return;
+  // 没昵称或没手机号 -> 弹窗
+  if (!info.nickName || !info.mobile) {
+    openProfilePopup();
+  }
+};
+
+// 登录弹窗：微信一键登录成功
+const onLoginSuccess = async (data) => {
+  try {
+    uni.showLoading({ title: "登录中...", mask: true });
+    // data.phoneCode 交给后端：换手机号 + 微信登录 + 自动注册(你已有的 registerMember 幂等逻辑)
+    await userStore.wechatLogin({ phoneCode: data.phoneCode });
+    closeLoginPopup();
+    // 登录后拉资料，再判断是否要完善
+    await loadUserData();
+    checkNeedCompleteProfile();
+  } catch (e) {
+    uni.showToast({ title: "登录失败", icon: "none" });
+  } finally {
+    uni.hideLoading();
+  }
+};
+
+// 切到手机号验证码登录页
+const onPhoneLogin = () => {
+  closeLoginPopup();
+  uni.navigateTo({ url: "/packageA/pages/login/login?mode=phone" });
+};
+
+//-----------------------------------
+
+import AuthLoginPopup from "@/components/auth-login-popup/auth-login-popup.vue";
+
+// 登录弹窗
+const showLoginPopup = ref(false);
+
+const openLoginPopup = () => {
+  if (hasLogin.value) return;
+  showLoginPopup.value = true;
+};
+const closeLoginPopup = () => {
+  showLoginPopup.value = false;
+};
+
+//--------------------------------
 // 触摸相关变量
 let startY = 0;
 let moveY = 0;
@@ -219,10 +321,8 @@ const avatarUrl = computed(() => {
 
 // 用户ID
 const userId = computed(() => {
-
   return userStore.userInfo?.id || "";
 });
-
 
 import {
   onShareAppMessage,
@@ -230,11 +330,11 @@ import {
   onNavigationBarSearchInputClicked,
   onNavigationBarButtonTap,
 } from "@dcloudio/uni-app";
-import {SHARE_CONFIG} from "@/utils/shareConfig/shareConfig";
+import { SHARE_CONFIG } from "@/utils/shareConfig/shareConfig";
 
 // 分享功能
 onShareAppMessage(() => ({
-  title: SHARE_CONFIG.TITLE,  // 统一使用这里的标题
+  title: SHARE_CONFIG.TITLE, // 统一使用这里的标题
   path: "/pages/index/index",
   imageUrl: "",
   success: (res) => {
@@ -246,9 +346,9 @@ onShareAppMessage(() => ({
 }));
 
 onShareTimeline(() => ({
-  title: SHARE_CONFIG.TITLE,  // 统一使用这里的标题
-  query: SHARE_CONFIG.DEFAULT_QUERY,  // 统一使用这里的参数
-  imageUrl: SHARE_CONFIG.IMAGE_URL,  // 统一使用这里的图片
+  title: SHARE_CONFIG.TITLE, // 统一使用这里的标题
+  query: SHARE_CONFIG.DEFAULT_QUERY, // 统一使用这里的参数
+  imageUrl: SHARE_CONFIG.IMAGE_URL, // 统一使用这里的图片
   success: (res) => {
     console.log("分享到朋友圈成功", res);
   },
@@ -261,9 +361,9 @@ onShareTimeline(() => ({
 const manualRefresh = async () => {
   try {
     const newToken = await userStore.refreshAccessToken();
-    console.log('令牌已刷新:', newToken);
+    console.log("令牌已刷新:", newToken);
   } catch (error) {
-    console.error('刷新失败:', error);
+    console.error("刷新失败:", error);
   }
 };
 
@@ -284,7 +384,10 @@ onMounted(() => {
 
 onShow(() => {
   console.log("个人中心页面显示");
-  loadUserData();
+  loadUserData().then(() => {
+    // 登录后检查是否需要完善资料
+    checkNeedCompleteProfile();
+  });
   // 这里应该调用API获取真实的浏览历史
   loadHistoryData();
 });
@@ -294,7 +397,6 @@ const loadHistoryData = async () => {
     // 模拟API调用
     // const res = await uni.request({ url: '/api/user/history' });
     // historyList.value = res.data;
-
     // 暂时使用模拟数据
     // historyList.value = mockHistoryData;
   } catch (error) {
