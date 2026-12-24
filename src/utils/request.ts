@@ -152,11 +152,12 @@ const responseInterceptor = (response: any) => {
     return resData;
   }
 
+  // ✅ 建议把 skipAuth 的也加进去，避免被 401 刷新误伤
   // OAuth2 token 接口失败，直接 reject
   // ✅ OAuth2 token 接口：成功就返回，不 reject！
   // ✅ OAuth2 token 接口：HTTP 200 = 成功，不解构，不断言业务 code
   //承认：你的 /oauth2/token已经被包成业务结构了
-  if (config.url?.includes("/oauth2/token")) {
+  if (config.url?.includes("/oauth2/token" || config.header?.skipAuth)) {
     // Spring Authorization Server 成功时 statusCode 一定是 200
     if (resData.code === ResultCodeEnum.SUCCESS && resData.data?.access_token) {
       return Promise.resolve(resData.data); // ✅ 解构 data
@@ -165,12 +166,11 @@ const responseInterceptor = (response: any) => {
     return Promise.reject(resData);
   }
 
-// 如果不是标准业务结构（比如 OAuth2 原生 / 第三方）
+  // 如果不是标准业务结构（比如 OAuth2 原生 / 第三方）
   //你最好留一个“非业务结构兜底”，不然以后换接口会疼
   if (resData.access_token) {
     return Promise.resolve(resData);
   }
-
 
   // 401 或 token 失效
   if (
@@ -216,7 +216,7 @@ const responseInterceptor = (response: any) => {
     message: resData.msg || "业务处理失败",
     code: resData.code,
   });
-};;
+};;;
 
 /**
  * 统一的请求函数
@@ -300,14 +300,6 @@ export default async function request<T>(options: UniApp.RequestOptions): Promis
     if (options.header?.Authorization) {
       requestHeaders.Authorization = options.header.Authorization;
     }
-    // 关键：只有在没有Authorization头且有token时，才添加Bearer token
-    if (!requestHeaders.Authorization) {
-      const token = getToken();
-      if (token) {
-        requestHeaders.Authorization = `Bearer ${token}`;
-      }
-    }
-
     console.log("[req] url:", fullUrl);
     console.log("[req] body:", processedConfig.data);
     console.log("[req] auth:", requestHeaders.Authorization);
