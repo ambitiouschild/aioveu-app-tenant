@@ -16,6 +16,8 @@ import {
   setTokenExpiresAt
 
 } from "@/utils/cache";
+import UmsMemberAPI from "@/api/ums/member";
+import { CompleteProfileParams } from "@/types/ums/member.types";
 
 export const useUserStore = defineStore("user", () => {
   // 状态
@@ -35,13 +37,38 @@ export const useUserStore = defineStore("user", () => {
   const nickName = computed(() => userInfo.value?.nickName || '');
   const username = computed(() => userInfo.value?.username || userInfo.value?.nickName || '');
   const avatar = computed(() => userInfo.value?.avatarUrl || '');
-
+  const mobile = computed(() => userInfo.value?.mobile || "");
   // 用户资产
   const assets = ref({
     balance: 0,
     points: 0,
     couponCount: 0
   });
+
+
+  const completeProfile = (params: CompleteProfileParams) => {
+    return new Promise((resolve, reject) => {
+      UmsMemberAPI.completeProfile(params) // 1. 落库
+        .then((data: any) => {
+          // 2. 本地回显：操作 .value，并同步缓存
+          if (userInfo.value) {
+            userInfo.value = {
+              ...userInfo.value,
+              nickName: data?.nickName ?? params.nickName,
+              avatarUrl: data?.avatarUrl ?? params.avatarUrl ?? userInfo.value.avatarUrl,
+              mobile: data?.mobile ?? params.mobile ?? userInfo.value.mobile,
+            };
+            setUserInfo(userInfo.value); // 关键：写入缓存，重启不丢
+          }
+          resolve(data); // 关键：结束 Promise
+        })
+        .catch((error) => {
+          console.error("完善会员资料失败", error);
+          reject(error);
+        });
+    });
+  };
+
 
 
   // 检查token是否即将过期（提前5分钟）
@@ -162,6 +189,7 @@ export const useUserStore = defineStore("user", () => {
     // token有效，直接返回
     return token.value;
   };
+
 
 
   // 登录
@@ -372,7 +400,7 @@ export const useUserStore = defineStore("user", () => {
   };
 
   return {
-// 状态
+    // 状态
     token,
     userInfo,
     permissions,
@@ -384,7 +412,8 @@ export const useUserStore = defineStore("user", () => {
     nickName,
     username,
     avatar,
-
+    mobile,
+    completeProfile, // ← 加上
     isTokenExpiring,
     refreshAccessToken,
     getValidToken,

@@ -175,12 +175,20 @@ const onProfileConfirm = async (data) => {
     // data.phoneCode 可交给后端换取真实手机号
     // await userStore.completeProfile(data);
 
-    // 本地回显
-    if (userStore.userInfo) {
-      userStore.userInfo.nickName = data.nickName;
-      userStore.userInfo.avatarUrl = data.avatarUrl;
-      if (data.mobile) userStore.userInfo.mobile = data.mobile;
+    // 1. 头像若是 chooseAvatar 的临时路径，先传 CDN 拿永久 URL（有就传，没有跳过）
+    let avatar = data.avatarUrl;
+    if (avatar && !avatar.startsWith("http")) {
+      avatar = await FileAPI.upload(avatar); // ← 换成你项目的上传方法
     }
+
+    // 2. 调后端更新会员信息（nickName / avatarUrl / mobile / phoneCode）
+    await userStore.completeProfile({
+      nickName: data.nickName,
+      avatarUrl: avatar,
+      mobile: data.mobile, // 手输的号
+      phoneCode: data.phoneCode, // 授权的 code，后端可用来换真实号覆盖
+    });
+
     uni.showToast({ title: "保存成功", icon: "success" });
     closeProfilePopup();
   } catch (e) {
@@ -194,27 +202,15 @@ const onProfileConfirm = async (data) => {
 const checkNeedCompleteProfile = () => {
   const info = userStore.userInfo;
   if (!info) return;
-  // 没昵称或没手机号 -> 弹窗
-  if (!info.nickName || !info.mobile) {
-    openProfilePopup();
-  }
+  if (!info.nickName) openProfilePopup(); // 只看昵称，手机号不强制
 };
 
 // 登录弹窗：微信一键登录成功
+// 登录弹窗：登录已在弹窗内完成，这里只做收尾
 const onLoginSuccess = async (data) => {
-  try {
-    uni.showLoading({ title: "登录中...", mask: true });
-    // data.phoneCode 交给后端：换手机号 + 微信登录 + 自动注册(你已有的 registerMember 幂等逻辑)
-    await userStore.wechatLogin({ phoneCode: data.phoneCode });
-    closeLoginPopup();
-    // 登录后拉资料，再判断是否要完善
-    await loadUserData();
-    checkNeedCompleteProfile();
-  } catch (e) {
-    uni.showToast({ title: "登录失败", icon: "none" });
-  } finally {
-    uni.hideLoading();
-  }
+  closeLoginPopup(); // 先关，保证一定关
+  await loadUserData();
+  checkNeedCompleteProfile();
 };
 
 // 切到手机号验证码登录页
@@ -331,6 +327,7 @@ import {
   onNavigationBarButtonTap,
 } from "@dcloudio/uni-app";
 import { SHARE_CONFIG } from "@/utils/shareConfig/shareConfig";
+import FileAPI from "@/api/system/file";
 
 // 分享功能
 onShareAppMessage(() => ({
@@ -384,10 +381,7 @@ onMounted(() => {
 
 onShow(() => {
   console.log("个人中心页面显示");
-  loadUserData().then(() => {
-    // 登录后检查是否需要完善资料
-    checkNeedCompleteProfile();
-  });
+  loadUserData(); // 只拉数据，不判断完善
   // 这里应该调用API获取真实的浏览历史
   loadHistoryData();
 });

@@ -151,6 +151,8 @@ export interface UserInfo {
   /** 昵称 */
   nickName?: string;
 
+  /** 手机号 */
+  mobile?: number;
 
   /** 头像URL */
   avatarUrl?: string;
