@@ -106,7 +106,7 @@ const requestInterceptor = async (config: any) => {
   }
 
   // 如果配置中指定跳过认证，则不添加token
-  if (config.header?.skipAuth === true) {
+  if (config.skipAuth === true || config.header?.skipAuth === true) {
     return config;
   }
   const userStore = useUserStore();
@@ -296,6 +296,10 @@ export default async function request<T>(options: UniApp.RequestOptions): Promis
 
     console.log("构建最终请求头:{}", requestHeaders);
 
+    // API 传入的 Authorization（Basic）优先级最高
+    if (options.header?.Authorization) {
+      requestHeaders.Authorization = options.header.Authorization;
+    }
     // 关键：只有在没有Authorization头且有token时，才添加Bearer token
     if (!requestHeaders.Authorization) {
       const token = getToken();
@@ -304,6 +308,9 @@ export default async function request<T>(options: UniApp.RequestOptions): Promis
       }
     }
 
+    console.log("[req] url:", fullUrl);
+    console.log("[req] body:", processedConfig.data);
+    console.log("[req] auth:", requestHeaders.Authorization);
     // console.log("🔧 最终请求配置:", {
     //   url: fullUrl,
     //   method: processedConfig.method,

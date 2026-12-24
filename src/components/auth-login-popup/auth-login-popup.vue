@@ -72,6 +72,7 @@ const getWxCode = () => {
     uni.login({
       provider: "weixin",
       success: (res: any) => {
+        console.log("%c[wx.login] 返回 code:", "color:#07c160;font-weight:bold", res.code);
         if (res.code) resolve(res.code);
         else reject(new Error("获取微信code失败"));
       },
@@ -95,6 +96,7 @@ const onWechatLogin = async (e: any) => {
 
   // 手机号授权码（暂时不用，先留着；以后后端要绑手机号就传它）
   const phoneCode = d.code;
+  console.log("%c[手机号授权] phoneCode:", "color:#fa436a", phoneCode); // ← 手机号code
 
   uni.showLoading({ title: "微信授权登录中" });
   wechatLoading.value = true;
@@ -102,6 +104,8 @@ const onWechatLogin = async (e: any) => {
   try {
     // 真正用于登录的是 uni.login 的 code
     const wxCode: any = await getWxCode();
+    console.log("%c[本次登录] 使用的 wxCode:", "color:#165dff;font-weight:bold", wxCode); // ← 关键
+    console.log("[本次登录] 时间戳:", Date.now());
     await userStore.loginByWechat(wxCode); // 你的 /oauth2/token
     await userStore.getInfo();
 

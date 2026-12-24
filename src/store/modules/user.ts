@@ -222,6 +222,8 @@ export const useUserStore = defineStore("user", () => {
   const loginByWechat = (code: string) => {
     console.info("开始调用微信登录接口,这正是微信登录的标准姿势");
     console.info("开始调用微信登录接口");
+    console.log("%c[store] loginByWechat 收到 code:", "color:#9789f7;font-weight:bold", code); // ← 加这行
+
     // 1. 先尝试正常登录
     return new Promise((resolve, reject) => {
       AuthAPI.wechatLogin(code)
@@ -239,7 +241,7 @@ export const useUserStore = defineStore("user", () => {
           * */
 
           // 保存令牌
-          saveTokens(data);   //这里直接就是解构的数据
+          saveTokens(data); //这里直接就是解构的数据
           console.log("微信登录成功，保存令牌到状态和缓存，保存过期时间成功");
 
           resolve(data);
