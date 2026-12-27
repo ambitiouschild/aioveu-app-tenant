@@ -173,27 +173,56 @@
     </view>
 
     <!-- 秒杀楼层 -->
-    <view class="seckill-section m-t">
+    <view v-if="hasSeckill" class="seckill-section m-t">
+      <!--      <view class="s-header">-->
+      <!--        <image class="s-img" src="/static/temp/secskill-img.jpg" mode="widthFix"></image>-->
+      <!--        <text class="tip">8点场</text>-->
+      <!--        <text class="hour timer">07</text>-->
+      <!--        <text class="minute timer">13</text>-->
+      <!--        <text class="second timer">55</text>-->
+      <!--        <text class="yticon icon-you"></text>-->
+      <!--      </view>-->
       <view class="s-header">
-        <image class="s-img" src="/static/temp/secskill-img.jpg" mode="widthFix"></image>
-        <text class="tip">8点场</text>
-        <text class="hour timer">07</text>
-        <text class="minute timer">13</text>
-        <text class="second timer">55</text>
+        <image class="s-img" :src="seckillActivity?.bannerUrl || '/static/temp/secskill-img.jpg'" />
+        <text class="tip">{{ seckillActivity?.name || "秒杀" }}</text>
+        <text class="hour timer">{{ remainTime.h }}</text>
+        <text class="minute timer">{{ remainTime.m }}</text>
+        <text class="second timer">{{ remainTime.s }}</text>
         <text class="yticon icon-you"></text>
       </view>
       <scroll-view class="floor-list" scroll-x>
         <view class="scoll-wrapper">
+          <!--          秒杀楼层：显示秒杀价 + 原价划线 + 库存-->
+          <!--          <view-->
+          <!--            v-for="(item, index) in goodsList"-->
+          <!--            :key="index"-->
+          <!--            class="floor-item"-->
+          <!--            @click="navToDetailPage(item.id)"-->
+          <!--          >-->
+          <!--            <image :src="item.picUrl" mode="aspectFill"></image>-->
+          <!--            <text class="title clamp">{{ item.name }}</text>-->
+          <!--            <text class="price">￥{{ item.price / 100 }}</text>-->
+          <!--          </view>-->
+
           <view
             v-for="(item, index) in goodsList"
-            :key="index"
+            :key="item.id || index"
             class="floor-item"
-            @click="navToDetailPage(item.id)"
+            @click="navToDetailPage(item)"
           >
             <image :src="item.picUrl" mode="aspectFill"></image>
             <text class="title clamp">{{ item.name }}</text>
-            <text class="price">￥{{ item.price / 100 }}</text>
+            <view class="price-box">
+              <text class="price">￥{{ formatMoney(item.price) }}</text>
+              <text class="m-price" v-if="item.originalPrice">
+                ￥{{ formatMoney(item.originalPrice) }}
+              </text>
+            </view>
+            <text class="stock" v-if="item.seckillStock !== undefined">
+              仅剩{{ item.seckillStock }}件
+            </text>
           </view>
+          <!--          分割线-->
         </view>
       </scroll-view>
     </view>
@@ -244,6 +273,8 @@ import { getAdvertList } from "@/api/sms/advert";
 import { SHARE_CONFIG } from "@/utils/shareConfig/shareConfig";
 
 import { listSeckillingSpus } from "@/api/pms/goods";
+import { listSeckillingSpusWithActivity } from "@/api/sms/seckill";
+import { formatMoney } from "@/utils/format";
 import SmsHomeAdvertAPI, { SmsHomeAdvertPageVO } from "@/api/sms/sms-home-advert";
 import SmsHomeCategoryAPI, { SmsHomeCategoryPageVO } from "@/api/sms/sms-home-category";
 
@@ -258,6 +289,12 @@ const goodsList = ref([]);
 const categories = ref([]);
 const adverts = ref([]);
 const loading = ref(false);
+
+const seckillActivity = ref(null); // 当前场次
+const remainTime = ref({ h: "00", m: "00", s: "00" });
+let timer = null;
+// 是否有秒杀商品（控制楼层显隐）
+const hasSeckill = computed(() => goodsList.value && goodsList.value.length > 0);
 
 const defaultCateIcon = "https://cdn.aioveu.com/aioveu/aioveu-server/avatar/avatar.png";
 
@@ -377,10 +414,21 @@ const handleSwiperChange = (e) => {
 };
 
 //导航至详情页面     //详情页
-const navToDetailPage = (id) => {
+const navToDetailPage = (arg) => {
+  let id = arg;
+  if (arg && typeof arg === "object") id = arg.id || arg.spuId || arg.productId;
+  console.log("→ 跳转详情, id=", id);
+  if (!id) {
+    uni.showToast({ title: "商品id缺失", icon: "none" });
+    return;
+  }
   uni.navigateTo({
-    //测试数据没有写id，用title代替
-    url: `/pages/product/product?id=${id}`,
+    url: `/packageC/pages/product/product?id=${id}`,
+    success: () => console.log("✅ 跳转成功"),
+    fail: (err) => {
+      console.error("❌ 跳转失败:", err);
+      uni.showToast({ title: "详情页路径错误", icon: "none" });
+    },
   });
 };
 
@@ -555,13 +603,52 @@ const loadAdvertsData = async () => {
 
 const loadGoodsData = async () => {
   try {
-    const response = await listSeckillingSpus();
-    console.log("获取秒杀商品列表:", response);
-    goodsList.value = response || [];
+    const res = await listSeckillingSpusWithActivity();
+    console.log("获取秒杀商品列表:", res);
+
+    // ✅ 兼容两种后端返回：
+    //  新：{ activity: {...}, list: [...] }
+    //  旧：直接是数组 [...]
+    if (res && Array.isArray(res.list)) {
+      goodsList.value = res.list || [];
+      seckillActivity.value = res.activity || null;
+    } else if (Array.isArray(res)) {
+      goodsList.value = res;
+      seckillActivity.value = null; // 旧接口没有场次信息
+    } else {
+      goodsList.value = [];
+      seckillActivity.value = null;
+    }
+
+    if (seckillActivity.value?.endTime) {
+      startCountdown(seckillActivity.value.endTime);
+    }
   } catch (error) {
-    console.error("加载商品数据失败:", error);
+    console.error("加载秒杀商品列表数据失败:", error);
     goodsList.value = [];
+    seckillActivity.value = null;
   }
+};
+
+const startCountdown = (endTime) => {
+  clearInterval(timer);
+  if (!endTime) return;
+  const target = new Date(String(endTime).replace(/-/g, "/")).getTime();
+  if (!target || isNaN(target)) return; // ← 防非法时间
+  const tick = () => {
+    const diff = target - Date.now();
+    if (diff <= 0) {
+      clearInterval(timer);
+      loadGoodsData(); // 场次结束，重新拉（换下一场）
+      return;
+    }
+    const h = String(Math.floor(diff / 3600000)).padStart(2, "0");
+    const m = String(Math.floor((diff % 3600000) / 60000)).padStart(2, "0");
+    const s = String(Math.floor((diff % 60000) / 1000)).padStart(2, "0");
+    remainTime.value = { h, m, s };
+  };
+  tick();
+  timer = setInterval(tick, 1000);
 };
 
 // 默认数据
@@ -570,6 +657,8 @@ const getDefaultCarouselData = () => [
   { imageUrl: "/static/temp/b2.jpg", title: "广告2" },
   { imageUrl: "/static/temp/b3.jpg", title: "广告3" },
 ];
+
+onUnmounted(() => clearInterval(timer));
 </script>
 
 <style lang="scss">
@@ -942,7 +1031,22 @@ page {
     height: 100%;
   }
 }
-
+//------------
+.price-box {
+  display: flex;
+  align-items: baseline;
+  gap: 8rpx;
+}
+.m-price {
+  font-size: 22rpx;
+  color: #999;
+  text-decoration: line-through;
+}
+.stock {
+  font-size: 20rpx;
+  color: #fa436a;
+}
+//------------
 /* 秒杀专区 */
 .seckill-section {
   padding: 4upx 30upx 24upx;
