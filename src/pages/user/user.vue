@@ -124,6 +124,10 @@
           <view class="goto-shop" @click="goToShop">去逛逛</view>
         </view>
 
+        <button class="share-btn" open-type="share">
+          <list-cell icon="icon-share" icon-color="#9789f7" title="分享" tips="邀请好友一起逛" />
+        </button>
+
         <!-- 功能列表 -->
         <!--        图标是使用字体图标（font icon）的方式，而不是图片-->
         <list-cell
@@ -267,16 +271,34 @@ const functionList = [
     iconColor: "#e07472",
     title: "我的钱包",
     tips: "您的会员还有3天过期",
+    event: () => navTo("/packageA/pages/wallet/wallet"),
   },
   {
     icon: "icon-dizhi",
     iconColor: "#5fcda2",
     title: "地址管理",
-    event: () => navTo("/packageA/pages/address/address"),
+    event: () => navTo("/packageD/pages/address/address"),
   },
-  { icon: "icon-share", iconColor: "#9789f7", title: "分享", tips: "邀请好友赢10万大礼" },
-  { icon: "icon-pinglun-copy", iconColor: "#ee883b", title: "晒单", tips: "晒单抢红包" },
-  { icon: "icon-shoucang_xuanzhongzhuangtai", iconColor: "#54b4ef", title: "我的收藏" },
+  // 分享用下方 button open-type="share"，不在这里
+  // { icon: "icon-share",
+  //   iconColor: "#9789f7",
+  //   title: "分享",
+  //   tips: "邀请好友赢10万大礼",
+  //   event: () => navTo("/packageA/pages/address/address")
+  // },
+  {
+    icon: "icon-pinglun-copy",
+    iconColor: "#ee883b",
+    title: "晒单",
+    tips: "晒单抢红包",
+    event: () => navTo("/packageA/pages/showOrder/showOrder"),
+  },
+  {
+    icon: "icon-shoucang_xuanzhongzhuangtai",
+    iconColor: "#54b4ef",
+    title: "我的收藏",
+    event: () => navTo("/packageA/pages/favorite/favorite"),
+  },
   {
     icon: "icon-shezhi1",
     iconColor: "#e07472",
@@ -484,7 +506,8 @@ const loadUserAssets = async () => {
   try {
     // 这里应该调用API接口获取用户资产信息
     // 暂时使用模拟数据
-    balance.value = userStore.userInfo?.balance || 0;
+    const cents = Number(userStore.userInfo?.balance);
+    balance.value = Number.isFinite(cents) ? cents / 100 : 0; // 分→元
     points.value = userStore.userInfo?.points || 0;
     couponCount.value = userStore.userInfo?.couponCount || 0;
   } catch (error) {
@@ -879,5 +902,17 @@ const onCoverTouchEnd = () => {
       font-size: $font-base;
     }
   }
+}
+
+.share-btn {
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  border: none;
+  text-align: left;
+  line-height: normal;
+}
+.share-btn::after {
+  border: none;
 }
 </style>

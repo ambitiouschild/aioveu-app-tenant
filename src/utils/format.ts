@@ -1,7 +1,7 @@
 //方案二：Intl.NumberFormat（推荐，支持国际化）
 // utils/format.ts
 /**
- * 使用 Intl.NumberFormat 格式化金额（推荐）
+ * 使用 Intl.NumberFormat 格式化金额（推荐） 不除 100，只做“元”的展示格式化
  * @param {number|string} value - 金额值
  * @param {Object} options - 格式化选项
  * @returns {string} 格式化后的金额字符串

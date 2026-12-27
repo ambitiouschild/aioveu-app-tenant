@@ -48,9 +48,26 @@
       "root": "packageA",
       "independent": true,
       "pages": [
+        {
+          "path": "pages/wallet/wallet",
+          "style": {
+            "navigationBarTitleText": "我的钱包"
+          }
+        },
 
+        {
+          "path": "pages/showOrder/showOrder",
+          "style": {
+            "navigationBarTitleText": "晒单有礼"
+          }
+        },
 
-
+        {
+          "path": "pages/favorite/favorite",
+          "style": {
+            "navigationBarTitleText": "我的收藏"
+          }
+        },
 
         {
           "path": "pages/mine/about/index",
@@ -114,12 +131,12 @@
             "navigationBarTitleText": "网络检测"
           }
         },
-//        {
-//          "path": "pages/login/index",
-//          "style": {
-//            "navigationBarTitleText": "登录"
-//          }
-//        },
+        //        {
+        //          "path": "pages/login/index",
+        //          "style": {
+        //            "navigationBarTitleText": "登录"
+        //          }
+        //        },
 
         {
           "path": "pages/login/login",
@@ -140,8 +157,6 @@
             "navigationBarTitleText": "个人资料"
           }
         }
-
-
       ]
     },
     {
