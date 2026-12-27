@@ -3,7 +3,6 @@ import { ResultCodeEnum } from "@/enums/ResultCodeEnum";
 import { CLIENT_CONFIG, getClientId } from "@/utils/clientManager";
 // utils/request.ts
 import { useUserStore } from "@/store/modules/user";
-import { openLoginPopupGlobal } from "@/utils/loginPopupBridge";
 
 let isRefreshing = false;
 let failedQueue: Array<{
@@ -110,7 +109,6 @@ const requestInterceptor = async (config: any) => {
   if (config.skipAuth === true || config.header?.skipAuth === true) {
     return config;
   }
-  const userStore = useUserStore();
 
   try {
     // 获取有效的token（会自动刷新）  // ❌ 删掉
@@ -226,7 +224,7 @@ const responseInterceptor = (response: any) => {
     message: resData.msg || "业务处理失败",
     code: resData.code,
   });
-};;;
+};
 
 /**
  * 统一的请求函数
@@ -419,22 +417,22 @@ function handleTokenExpiredSync() {
     console.warn("清除缓存失败:", e);
   }
 
-  // ✅ 优先弹登录窗（在页面里）；没注册弹窗才回退到跳登录页
-  let opened = false;
-  try {
-    opened = openLoginPopupGlobal();
-  } catch (e) {
-    console.error("[过期处理] 弹窗调用异常:", e);
-  }
-  console.log("[过期处理] 弹窗opened=", opened); // ← 关键
-
-  if (opened) {
-    // ✅ 不解锁！靠 expiredHandledAt 时间戳冷却，5秒内不再跳login
-    setTimeout(() => {
-      isTokenExpiredHandling = false;
-    }, 5000);
-    return;
-  }
+  // // ✅ 优先弹登录窗（在页面里）；没注册弹窗才回退到跳登录页
+  // let opened = false;
+  // try {
+  //   opened = openLoginPopupGlobal();
+  // } catch (e) {
+  //   console.error("[过期处理] 弹窗调用异常:", e);
+  // }
+  // console.log("[过期处理] 弹窗opened=", opened); // ← 关键
+  //
+  // if (opened) {
+  //   // ✅ 不解锁！靠 expiredHandledAt 时间戳冷却，5秒内不再跳login
+  //   setTimeout(() => {
+  //     isTokenExpiredHandling = false;
+  //   }, 5000);
+  //   return;
+  // }
 
   // 没弹窗才跳 login
   setTimeout(() => {
