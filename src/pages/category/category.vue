@@ -71,7 +71,6 @@ const lastLoadTime = ref(0);
 const dataVersion = ref(0);
 const networkType = ref("unknown"); // 网络类型
 
-
 // 添加一个状态标记是否使用默认数据
 const useDefaultData = ref(false);
 
@@ -107,7 +106,7 @@ import {
 
 // 分享功能
 onShareAppMessage(() => ({
-  title: SHARE_CONFIG.TITLE,  // 统一使用这里的标题
+  title: SHARE_CONFIG.TITLE, // 统一使用这里的标题
   path: "/pages/category/category",
   imageUrl: "",
   success: (res) => {
@@ -119,9 +118,9 @@ onShareAppMessage(() => ({
 }));
 
 onShareTimeline(() => ({
-  title: SHARE_CONFIG.TITLE,  // 统一使用这里的标题
-  query: SHARE_CONFIG.DEFAULT_QUERY,  // 统一使用这里的参数
-  imageUrl: SHARE_CONFIG.IMAGE_URL,  // 统一使用这里的图片
+  title: SHARE_CONFIG.TITLE, // 统一使用这里的标题
+  query: SHARE_CONFIG.DEFAULT_QUERY, // 统一使用这里的参数
+  imageUrl: SHARE_CONFIG.IMAGE_URL, // 统一使用这里的图片
   success: (res) => {
     console.log("分享到朋友圈成功", res);
   },
@@ -213,9 +212,8 @@ const loadData = async (force = false) => {
   useDefaultData.value = false; // 重置默认数据标记
 
   try {
-    console.log("调用API获取分类数据:")
+    console.log("调用API获取分类数据:");
     const response = await getCategoryList();
-
 
     if (response && Array.isArray(response) && response.length > 0) {
       // API调用成功，处理数据
@@ -228,119 +226,111 @@ const loadData = async (force = false) => {
       useDefaultData.value = true;
       processDefaultData();
     }
-
-
   } catch (error) {
     // 网络错误或API调用失败，使用默认数据
     console.error("API调用失败:", error);
     console.log("使用默认分类数据作为回退");
     useDefaultData.value = true;
     processDefaultData();
-  }finally {
+  } finally {
     loading.value = false;
   }
 };
-
 
 /**
  * 处理API返回的数据
  */
 const processApiData = (categoryList) => {
-
   const now = Date.now();
-      // 重置数据
-      flist.value = [];
-      slist.value = [];
-      tlist.value = [];
+  // 重置数据
+  flist.value = [];
+  slist.value = [];
+  tlist.value = [];
 
-      // 处理数据
-      categoryList.forEach((first) => {
-        if (!first?.id) return;
+  // 处理数据
+  categoryList.forEach((first) => {
+    if (!first?.id) return;
 
-        // 一级分类  一级分类：直接从categoryList中获取
-        flist.value.push({
-          id: first.id,
-          name: first.name || "未命名",
-          parentId: first.parentId || 0,
-          sort: first.sort || 0,
-        });
+    // 一级分类  一级分类：直接从categoryList中获取
+    flist.value.push({
+      id: first.id,
+      name: first.name || "未命名",
+      parentId: first.parentId || 0,
+      sort: first.sort || 0,
+    });
 
-        // 二级分类  二级分类：从first.children中获取
-        if (first.children?.length) {
-          first.children.forEach((second) => {
-            if (!second?.id) return;
+    // 二级分类  二级分类：从first.children中获取
+    if (first.children?.length) {
+      first.children.forEach((second) => {
+        if (!second?.id) return;
 
-            const secondItem = {
-              id: second.id,
-              name: second.name || "未命名",
-              parentId: second.parentId || first.id, // 父级应该是一级分类的ID
-              sort: second.sort || 0,
-            };
-            slist.value.push(secondItem);
+        const secondItem = {
+          id: second.id,
+          name: second.name || "未命名",
+          parentId: second.parentId || first.id, // 父级应该是一级分类的ID
+          sort: second.sort || 0,
+        };
+        slist.value.push(secondItem);
 
-            // 三级分类  三级分类：从second.children中获取
-            if (second.children?.length) {
-              second.children.forEach((third) => {
-                if (!third?.id) return;
+        // 三级分类  三级分类：从second.children中获取
+        if (second.children?.length) {
+          second.children.forEach((third) => {
+            if (!third?.id) return;
 
-                tlist.value.push({
-                  id: third.id,
-                  name: third.name || "未命名",
-                  parentId: third.parentId || second.id, // 父级应该是二级分类的ID
-                  iconUrl: third.iconUrl || null,
-                  sort: third.sort || 0,
-                });
-              });
-            }
+            tlist.value.push({
+              id: third.id,
+              name: third.name || "未命名",
+              parentId: third.parentId || second.id, // 父级应该是二级分类的ID
+              iconUrl: third.iconUrl || null,
+              sort: third.sort || 0,
+            });
           });
         }
       });
+    }
+  });
 
-      // 如果API数据为空，补充默认数据
-      if (flist.value.length === 0) {
-        console.log("API数据为空，补充默认数据");
-        supplementWithDefaultData();
-      } else {
+  // 如果API数据为空，补充默认数据
+  if (flist.value.length === 0) {
+    console.log("API数据为空，补充默认数据");
+    supplementWithDefaultData();
+  } else {
+  }
 
-      }
+  // 排序
+  sortCategories();
 
+  // 更新时间戳
+  lastLoadTime.value = now; // ✅ 这里要更新
 
-      // 排序
-      sortCategories();
+  // 更新数据版本
+  dataVersion.value++;
+  setStorage(CACHE_CONFIG.VERSION_KEY, dataVersion.value);
+  setStorage(CACHE_CONFIG.TIMESTAMP_KEY, Date.now());
 
-      // 更新时间戳
-      lastLoadTime.value = now; // ✅ 这里要更新
+  // ❌ 注释掉这行，不要重置选中状态
+  // // 默认选中第一个
+  // if (flist.value.length > 0) {
+  //   currentId.value = flist.value[0].id
+  // }
 
-      // 更新数据版本
-      dataVersion.value++;
-      setStorage(CACHE_CONFIG.VERSION_KEY, dataVersion.value);
-      setStorage(CACHE_CONFIG.TIMESTAMP_KEY, Date.now());
-
-      // ❌ 注释掉这行，不要重置选中状态
-      // // 默认选中第一个
-      // if (flist.value.length > 0) {
-      //   currentId.value = flist.value[0].id
-      // }
-
-      // ✅ 关键：重置尺寸计算状态  只有真正更新数据时才设为 false
-      /*    你的思路完全正确：
+  // ✅ 关键：重置尺寸计算状态  只有真正更新数据时才设为 false
+  /*    你的思路完全正确：
       不需要每次点击都设置 false
       只需要在数据真正更新时设置 false
       这样点击时如果有新数据，就会重新计算
       如果没有新数据（使用缓存），就使用已有的计算*/
 
-      sizeCalcState.value = false;
+  sizeCalcState.value = false;
 
-      console.log("数据加载完成:", {
-        一级分类: flist.value.length,
-        二级分类: slist.value.length,
-        三级分类: tlist.value.length
-      })
+  console.log("数据加载完成:", {
+    一级分类: flist.value.length,
+    二级分类: slist.value.length,
+    三级分类: tlist.value.length,
+  });
 
-      console.log("数据加载完成，版本:", dataVersion.value);
-
+  console.log("数据加载完成，版本:", dataVersion.value);
 };
-
 
 /**
  * 处理默认数据
@@ -367,52 +357,49 @@ const processDefaultData = () => {
   console.log("默认数据加载完成:", {
     一级分类: flist.value.length,
     二级分类: slist.value.length,
-    三级分类: tlist.value.length
+    三级分类: tlist.value.length,
   });
 
   // 显示提示（可选）
   if (useDefaultData.value) {
     uni.showToast({
-      title: '网络异常，显示默认分类',
-      icon: 'none',
-      duration: 2000
+      title: "网络异常，显示默认分类",
+      icon: "none",
+      duration: 2000,
     });
   }
 };
-
-
 
 /**
  * 补充默认数据
  */
 const supplementWithDefaultData = () => {
   const existingIds = {
-    flist: new Set(flist.value.map(item => item.id)),
-    slist: new Set(slist.value.map(item => item.id)),
-    tlist: new Set(tlist.value.map(item => item.id))
+    flist: new Set(flist.value.map((item) => item.id)),
+    slist: new Set(slist.value.map((item) => item.id)),
+    tlist: new Set(tlist.value.map((item) => item.id)),
   };
 
   // 补充一级分类
-  DEFAULT_CATEGORIES.flist.forEach(item => {
+  DEFAULT_CATEGORIES.flist.forEach((item) => {
     if (!existingIds.flist.has(item.id)) {
       flist.value.push({ ...item });
     }
   });
 
   // 补充二级分类
-  DEFAULT_CATEGORIES.slist.forEach(item => {
+  DEFAULT_CATEGORIES.slist.forEach((item) => {
     if (!existingIds.slist.has(item.id)) {
       slist.value.push({ ...item });
     }
   });
 
   // 补充三级分类
-  DEFAULT_CATEGORIES.tlist.forEach(item => {
+  DEFAULT_CATEGORIES.tlist.forEach((item) => {
     if (!existingIds.tlist.has(item.id)) {
       tlist.value.push({
         ...item,
-        iconUrl: item.iconUrl || getDefaultIcon(item.id) || getRandomDefaultIcon(item.id)
-
+        iconUrl: item.iconUrl || getDefaultIcon(item.id) || getRandomDefaultIcon(item.id),
       });
     }
   });
@@ -432,7 +419,7 @@ const supplementWithDefaultData = () => {
   console.log("数据补充完成:", {
     一级分类: flist.value.length,
     二级分类: slist.value.length,
-    三级分类: tlist.value.length
+    三级分类: tlist.value.length,
   });
 };
 
@@ -466,7 +453,6 @@ const getNetworkType = () => {
   });
 };
 
-
 /**
  * 获取随机默认图标
  */
@@ -476,15 +462,13 @@ const getRandomDefaultIcon = (id) => {
     "https://cdn.aioveu.com/aioveu/aioveu-server/avatar/avatar.png",
     "https://cdn.aioveu.com/aioveu/aioveu-server/avatar/avatar.png",
     "https://cdn.aioveu.com/aioveu/aioveu-server/avatar/avatar.png",
-    "https://cdn.aioveu.com/aioveu/aioveu-server/avatar/avatar.png"
+    "https://cdn.aioveu.com/aioveu/aioveu-server/avatar/avatar.png",
   ];
 
   // 使用ID确保同一分类总是得到相同的图标
   const index = Math.abs(id) % icons.length;
   return icons[index];
 };
-
-
 
 /**
  * 存储数据（小程序兼容）
@@ -1012,15 +996,48 @@ const goToList = (secondId, thirdId) => {
   });
 };
 
+/**
+ * 按一级分类ID选中并滚动（首页分类图标跳转用）
+ * @param {number} firstId 一级分类ID
+ */
+const selectCategoryById = async (firstId) => {
+  if (!firstId) return;
+
+  // 数据可能还没回来，等一下
+  if (flist.value.length === 0) {
+    await loadData(true);
+  }
+
+  const target = flist.value.find((f) => f.id === firstId);
+  if (!target) {
+    console.warn(
+      "⚠️ 未找到一级分类, id=",
+      firstId,
+      "现有:",
+      flist.value.map((f) => f.id)
+    );
+    return;
+  }
+
+  console.log("✅ 自动选中一级分类:", target.name, target.id);
+  await tabtap(target); // 复用现成的选中 + 右侧滚动
+};
+
 // 页面显示时
-onShow(() => {
+onShow(async () => {
   console.log("页面显示");
 
   // 获取当前网络类型
   getNetworkType();
 
   // 检查缓存是否过期  这样用户每次回到页面都会检查更新，体验更好，也不会过度刷新。
-  loadData(); // loadData内部会检查3分钟缓存
+  await loadData(); // ← 加 await // loadData内部会检查3分钟缓存
+
+  const cid = uni.getStorageSync("PENDING_CATEGORY_ID");
+  if (cid) {
+    uni.removeStorageSync("PENDING_CATEGORY_ID");
+    await selectCategoryById(Number(cid));
+  }
 });
 
 // 页面加载

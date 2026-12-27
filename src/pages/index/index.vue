@@ -386,16 +386,32 @@ const navToDetailPage = (id) => {
 
 //导航至首页分类页面，产品分类的跳转
 const navToCategory = (id, name) => {
+  const url = `/pages/category/category?id=${id}&name=${name}`;
+  console.log("跳转分类页:", url);
   uni.navigateTo({
-    url: `/pages/category/category?id=${id}&name=${name}`,
+    url,
+    success: () => console.log("✅ 跳转成功"),
+    fail: (err) => {
+      console.error("❌ 跳转失败:", err);
+      uni.showToast({ title: "分类页不存在: " + url, icon: "none" });
+    },
   });
 };
 
 //点击首页分类图标，产品分类外的展示，处理小程序内部跳转
 const handleCategoryClick = (item) => {
+  console.log("【分类点击】item=", JSON.stringify(item));
   if (item.jumpPath) {
-    handleNavigation(item.jumpPath, item.jumpType, item.jumpParams);
+    console.log("→ 走 jumpPath:", item.jumpPath, "type:", item.jumpType);
+    if (TAB_BAR_PAGES.includes(item.jumpPath)) {
+      // tabBar 不能带参，先把选中分类存全局
+      uni.setStorageSync("PENDING_CATEGORY_ID", item.categoryId || item.id);
+      uni.switchTab({ url: item.jumpPath });
+    } else {
+      handleNavigation(item.jumpPath, item.jumpType, item.jumpParams);
+    }
   } else {
+    console.log("→ 走 navToCategory, id:", item.id, "name:", item.name);
     navToCategory(item.id, item.name);
   }
 };
@@ -407,9 +423,28 @@ const handleAdvertClick = (advert) => {
   }
 };
 
+// tabBar 页面清单（跟你 pages.json 的 tabBar.list 保持一致）
+const TAB_BAR_PAGES = [
+  "/pages/index/index",
+  "/pages/category/category",
+  "/pages/cart/cart",
+  "/pages/user/user",
+];
+
 //处理小程序内部跳转
 const handleNavigation = (path, type = "navigateTo", params = {}) => {
   if (!path) return;
+
+  // ✅ tabBar 页强制 switchTab（navigateTo 跳 tabBar 必失败）
+  //如果 category 是 tabBar 页（不能带参），传参用全局/事件总线
+  if (TAB_BAR_PAGES.includes(path)) {
+    uni.switchTab({
+      url: path,
+      success: () => console.log("✅ switchTab 成功:", path),
+      fail: (err) => console.error("❌ switchTab 失败:", path, err),
+    });
+    return;
+  }
 
   if (path.startsWith("/")) {
     const query = buildQueryString(params);
@@ -434,6 +469,14 @@ const handleNavigation = (path, type = "navigateTo", params = {}) => {
     });
     // #endif
   }
+};
+
+// ✅ 补上（你代码里用了但没定义，jumpParams 有值时会报错）
+const buildQueryString = (params = {}) => {
+  return Object.keys(params)
+    .filter((k) => params[k] !== undefined && params[k] !== null)
+    .map((k) => `${encodeURIComponent(k)}=${encodeURIComponent(params[k])}`)
+    .join("&");
 };
 
 // 数据加载
