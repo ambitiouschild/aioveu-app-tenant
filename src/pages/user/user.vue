@@ -226,7 +226,6 @@ const onPhoneLogin = () => {
 //-----------------------------------
 
 import AuthLoginPopup from "@/components/auth-login-popup/auth-login-popup.vue";
-import { registerLoginPopup, unregisterLoginPopup } from "@/utils/loginPopupBridge";
 // 登录弹窗
 const showLoginPopup = ref(false);
 
@@ -396,21 +395,15 @@ const coverStyle = computed(() => ({
   transition: coverTransition.value,
 }));
 
-// 生命周期
-onMounted(() => {
-  console.log("个人中心页面挂载");
-  registerLoginPopup(openLoginPopup); // 把打开能力交给桥
-});
-
-onUnmounted(() => {
-  unregisterLoginPopup();
-});
-
 onShow(() => {
   console.log("个人中心页面显示");
   loadUserData(); // 只拉数据，不判断完善
   // 这里应该调用API获取真实的浏览历史
   loadHistoryData();
+});
+
+onHide(() => {
+  closeLoginPopup();
 });
 
 const loadHistoryData = async () => {

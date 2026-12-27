@@ -272,7 +272,7 @@ import { getAdvertList } from "@/api/sms/advert";
 
 import { SHARE_CONFIG } from "@/utils/shareConfig/shareConfig";
 
-import { listSeckillingSpus } from "@/api/pms/goods";
+import { listSeckillingSpus, listSpuPages } from "@/api/pms/goods";
 import { listSeckillingSpusWithActivity } from "@/api/sms/seckill";
 import { formatMoney } from "@/utils/format";
 import SmsHomeAdvertAPI, { SmsHomeAdvertPageVO } from "@/api/sms/sms-home-advert";
@@ -603,7 +603,8 @@ const loadAdvertsData = async () => {
 
 const loadGoodsData = async () => {
   try {
-    const res = await listSeckillingSpusWithActivity();
+    const res = await listSpuPages();
+    // const res = await listSeckillingSpusWithActivity();
     console.log("获取秒杀商品列表:", res);
 
     // ✅ 兼容两种后端返回：

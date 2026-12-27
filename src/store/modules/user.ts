@@ -73,14 +73,14 @@ export const useUserStore = defineStore("user", () => {
 
   // 检查token是否即将过期（提前5分钟）
   const isTokenExpiring = computed(() => {
-    if (!tokenExpiresAt.value) return true;
+    if (!tokenExpiresAt.value) return false; // ← 没信息别乱刷新，交给401兜底
     const now = Date.now();
     return tokenExpiresAt.value - now < 5 * 60 * 1000; // 5分钟
   });
 
   // 检查token是否已过期
   const isTokenExpired = computed(() => {
-    if (!tokenExpiresAt.value) return true;
+    if (!tokenExpiresAt.value) return false; // ← 没信息别乱刷新，交给401兜底
     return Date.now() > tokenExpiresAt.value;
   });
 
@@ -124,42 +124,31 @@ export const useUserStore = defineStore("user", () => {
       throw new Error("NO_REFRESH_TOKEN");
     }
 
+    // ✅ 保留 store 级锁（防止 getValidToken 并发调），但去掉 refreshQueue
+    //   业务请求排队由 request 拦截器的 failedQueue 负责，职责分离
+
     // 如果已经在刷新中，加入队列等待
     if (isRefreshing.value) {
-      return new Promise((resolve, reject) => {
-        refreshQueue.push({ resolve, reject });
-      });
+      throw new Error("REFRESHING"); // 让调用方知道正在刷新，不重复触发
     }
 
     isRefreshing.value = true;
 
     try {
       console.log("开始刷新访问令牌...");
+      // ✅ AuthAPI.refreshToken 内部必须 skipAuth:true（见下方③）
       const response = await AuthAPI.refreshToken(currentRefreshToken);
 
       // 保存新的令牌
       saveTokens(response);
       console.log("令牌刷新成功");
 
-      // 处理等待队列中的请求
-      refreshQueue.forEach(item => item.resolve(response.access_token || response.accessToken));
-      refreshQueue.length = 0; // 清空队列
-
       return response.access_token || response.accessToken;
     } catch (error: any) {
       console.error("刷新令牌失败:", error);
 
-      // 刷新失败，需要重新登录
-      if (error.response?.status === 401 ||
-        error.code === 'INVALID_REFRESH_TOKEN' ||
-        error.message?.includes('invalid_token')) {
-        console.log("刷新令牌无效，清除登录状态");
-        logout();
-      }
-
-      // 处理等待队列中的请求
-      refreshQueue.forEach(item => item.reject(error));
-      refreshQueue.length = 0;
+      // ❌ 不要在这里 logout()！让 request 拦截器的 handleTokenExpiredSync 统一处理
+      //    否则 logout 和弹窗/跳转会打架
 
       throw error;
     } finally {
@@ -334,11 +323,10 @@ export const useUserStore = defineStore("user", () => {
           console.log("获取用户信息成功:", data);
 
           // 处理权限数据
-          if (data.perms || data.perms) {
-            const perms = data.perms || data.perms || [];
-            permissions.value = perms;
-            setPermissions(perms);
-            console.log("权限数据已保存:", perms);
+          if (data.perms) {
+            permissions.value = data.perms;
+            setPermissions(data.perms);
+            console.log("权限数据已保存:", data.perms);
           }
 
           // 保存用户信息
@@ -354,24 +342,28 @@ export const useUserStore = defineStore("user", () => {
     });
   };
 
-
+  let isLoggingOut = false;
   // 登出
   const logout = async () => {
+
+    if (isLoggingOut) return; // ✅ 防重入
+    isLoggingOut = true;
+
+
     try {
       await AuthAPI.logout(); // 调用后台注销接口
     } catch (error) {
       console.error("登出失败", error);
     } finally {
-
       // 清除所有状态
-      token.value = '';
-      userInfo.value = undefined;
+      token.value = "";
+      refreshToken.value = "";
+      tokenExpiresAt.value = 0;
+      userInfo.value = undefined; // 清空用户信息
       permissions.value = [];
-
       // 清除缓存
       clearAll(); // 清除本地的 token 和用户信息缓存
-      userInfo.value = undefined; // 清空用户信息
-
+      isLoggingOut = false;
       console.log("用户已退出登录");
     }
   };

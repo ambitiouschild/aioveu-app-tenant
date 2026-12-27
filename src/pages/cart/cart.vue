@@ -1,5 +1,13 @@
 <template>
   <view class="container">
+    <!-- ✅ 登录弹窗（挂这里，桥注册后 request 触发就弹） -->
+    <auth-login-popup
+      :visible="showLoginPopup"
+      @close="closeLoginPopup"
+      @success="onLoginSuccess"
+      @phone-login="onPhoneLogin"
+    />
+
     <!-- 空白页：当用户未登录或购物车为空时显示 -->
     <view v-if="!hasLogin || empty === true" class="empty">
       <image
@@ -147,6 +155,21 @@ const coupon = ref(0); // 优惠金额
 // 获取用户状态
 const userStore = useUserStore();
 const { hasLogin } = storeToRefs(userStore);
+
+// ==========================================
+// 登录弹窗（桥接）
+// ==========================================
+const showLoginPopup = ref(false);
+
+const openLoginPopup = () => {
+  console.log("[购物车] openLoginPopup 被调用, hasLogin=", hasLogin.value);
+  if (hasLogin.value) return; // 已登录不弹
+  showLoginPopup.value = true;
+  console.log("[购物车] showLoginPopup =", showLoginPopup.value);
+};
+const closeLoginPopup = () => {
+  showLoginPopup.value = false;
+};
 
 // ==========================================
 // 页面生命周期钩子
@@ -614,12 +637,7 @@ const handleCreateOrder = () => {
  * 跳转到登录页面
  */
 const navToLogin = () => {
-  uni.navigateTo({
-    url: "/packageA/pages/login/login",
-    fail: (err) => {
-      console.error("跳转到登录页失败:", err);
-    },
-  });
+  openLoginPopup(); // 未登录点“去登录”→ 弹窗
 };
 
 /**

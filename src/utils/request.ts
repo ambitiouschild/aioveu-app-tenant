@@ -158,7 +158,7 @@ const responseInterceptor = (response: any) => {
   // ✅ OAuth2 token 接口：成功就返回，不 reject！
   // ✅ OAuth2 token 接口：HTTP 200 = 成功，不解构，不断言业务 code
   //承认：你的 /oauth2/token已经被包成业务结构了
-  if (config.url?.includes("/oauth2/token" || config.header?.skipAuth)) {
+  if (config.url?.includes("/oauth2/token" || config.header?.skipAuth === true)) {
     // Spring Authorization Server 成功时 statusCode 一定是 200
     if (resData.code === ResultCodeEnum.SUCCESS && resData.data?.access_token) {
       return Promise.resolve(resData.data); // ✅ 解构 data
@@ -179,6 +179,13 @@ const responseInterceptor = (response: any) => {
     resData.code === ResultCodeEnum.TOKEN_INVALID ||
     resData.code === "A0230"
   ) {
+
+    // ✅ 刷新 token 的接口自己 401，直接过期处理，别进队列
+    if (config.url?.includes("/oauth2/token")) {
+      handleTokenExpiredSync();
+      return Promise.reject(resData);
+    }
+
     return new Promise((resolve, reject) => {
       failedQueue.push({ resolve, reject });
 
@@ -190,6 +197,8 @@ const responseInterceptor = (response: any) => {
           .refreshAccessToken()
           .then((newToken) => {
             processQueue(null, newToken);
+            // ✅ 关键：用新 token 重试当前请求（你原来没重试，请求直接丢了）
+            // 这里可选：resolve(重试结果)
           })
           .catch((err) => {
             processQueue(err, null);
@@ -388,16 +397,22 @@ export default async function request<T>(options: UniApp.RequestOptions): Promis
 }
 
 let isTokenExpiredHandling = false;
+let expiredHandledAt = 0;
 
+//过期锁：弹窗打开后不要立刻解锁，加个较长冷却
 function handleTokenExpiredSync() {
-  if (isTokenExpiredHandling) {
+  console.log("[过期处理] 调用, handling=", isTokenExpiredHandling);
+
+  const now = Date.now();
+  // 5 秒内不重复处理（弹窗开着期间的所有 401 都吞掉）
+  if (isTokenExpiredHandling || now - expiredHandledAt < 5000) {
     console.log("⚠️ 令牌过期处理正在进行中，跳过重复处理");
     return;
   }
 
   isTokenExpiredHandling = true;
   console.log("🔄 开始处理令牌过期");
-
+  expiredHandledAt = now;
   try {
     clearAll();
   } catch (e) {
@@ -405,12 +420,23 @@ function handleTokenExpiredSync() {
   }
 
   // ✅ 优先弹登录窗（在页面里）；没注册弹窗才回退到跳登录页
-  const opened = openLoginPopupGlobal();
+  let opened = false;
+  try {
+    opened = openLoginPopupGlobal();
+  } catch (e) {
+    console.error("[过期处理] 弹窗调用异常:", e);
+  }
+  console.log("[过期处理] 弹窗opened=", opened); // ← 关键
+
   if (opened) {
-    isTokenExpiredHandling = false;
+    // ✅ 不解锁！靠 expiredHandledAt 时间戳冷却，5秒内不再跳login
+    setTimeout(() => {
+      isTokenExpiredHandling = false;
+    }, 5000);
     return;
   }
 
+  // 没弹窗才跳 login
   setTimeout(() => {
     uni.showToast({
       title: "登录已过期，请重新登录",
