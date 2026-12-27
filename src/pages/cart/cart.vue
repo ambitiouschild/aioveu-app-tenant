@@ -171,6 +171,18 @@ const closeLoginPopup = () => {
   showLoginPopup.value = false;
 };
 
+// 登录成功
+const onLoginSuccess = async () => {
+  closeLoginPopup();
+  await loadData(); // 登录后重新拉购物车
+};
+
+// 切手机号验证码登录页
+const onPhoneLogin = () => {
+  closeLoginPopup();
+  uni.navigateTo({ url: "/packageA/pages/login/login?mode=phone" });
+};
+
 // ==========================================
 // 页面生命周期钩子
 // ==========================================
@@ -192,9 +204,6 @@ onHide(() => {
   console.log("========>> 购物车页面隐藏");
 });
 
-onUnmounted(() => {
-  console.log("========>> 购物车页面卸载");
-});
 
 // ==========================================
 // 计算属性
