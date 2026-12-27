@@ -3,6 +3,7 @@ import { ResultCodeEnum } from "@/enums/ResultCodeEnum";
 import { CLIENT_CONFIG, getClientId } from "@/utils/clientManager";
 // utils/request.ts
 import { useUserStore } from "@/store/modules/user";
+import { openLoginPopupGlobal } from "@/utils/loginPopupBridge";
 
 let isRefreshing = false;
 let failedQueue: Array<{
@@ -401,6 +402,13 @@ function handleTokenExpiredSync() {
     clearAll();
   } catch (e) {
     console.warn("清除缓存失败:", e);
+  }
+
+  // ✅ 优先弹登录窗（在页面里）；没注册弹窗才回退到跳登录页
+  const opened = openLoginPopupGlobal();
+  if (opened) {
+    isTokenExpiredHandling = false;
+    return;
   }
 
   setTimeout(() => {

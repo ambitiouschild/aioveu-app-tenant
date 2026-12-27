@@ -222,7 +222,7 @@ const onPhoneLogin = () => {
 //-----------------------------------
 
 import AuthLoginPopup from "@/components/auth-login-popup/auth-login-popup.vue";
-
+import { registerLoginPopup, unregisterLoginPopup } from "@/utils/loginPopupBridge";
 // 登录弹窗
 const showLoginPopup = ref(false);
 
@@ -377,6 +377,11 @@ const coverStyle = computed(() => ({
 // 生命周期
 onMounted(() => {
   console.log("个人中心页面挂载");
+  registerLoginPopup(openLoginPopup); // 把打开能力交给桥
+});
+
+onUnmounted(() => {
+  unregisterLoginPopup();
 });
 
 onShow(() => {
@@ -500,18 +505,23 @@ const navTo = (url) => {
 
   if (needLogin && !hasLogin.value) {
     console.log("需要登录，跳转到登录页");
-    uni.showModal({
-      title: "提示",
-      content: "请先登录",
-      success: (res) => {
-        if (res.confirm) {
-          uni.navigateTo({
-            url: "/packageA/pages/login/login",
-            animationType: "slide-in-right",
-          });
-        }
-      },
-    });
+    // uni.showModal({
+    //   title: "提示",
+    //   content: "请先登录",
+    //   success: (res) => {
+    //     if (res.confirm) {
+    //       uni.navigateTo({
+    //         url: "/packageA/pages/login/login",
+    //         animationType: "slide-in-right",
+    //       });
+    //     }
+    //   },
+    // });
+
+    // ❌ 原来：弹 modal 再跳登录页
+    // ✅ 现在：直接打开登录弹窗
+    openLoginPopup();
+
     return;
   }
 
