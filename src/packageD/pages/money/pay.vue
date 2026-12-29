@@ -499,7 +499,7 @@ const handlePay = async () => {
 
     // console.log("订单付款结果:", response);
   } catch (error) {
-    console.error("支付失败:", error);
+    console.warn("支付失败:", error);
 
     // 隐藏加载状态
     uni.hideLoading();
@@ -599,7 +599,7 @@ const handleJsapiPay = (paymentData) => {
           title: "支付参数错误",
           icon: "none",
         });
-        reject(new Error("解析支付参数失败" + parseError.message));
+        reject(new Error("解析支付参数失败" + e.message));
         return;
       }
     } else if (typeof paymentData.payParams === "object" && paymentData.payParams !== null) {
@@ -664,22 +664,27 @@ const handleJsapiPay = (paymentData) => {
         resolve(); // ✅ 只表示“调起成功”，不代表支付成功  ✅ 不要 resolve({ success: true })
       },
       fail: (err) => {
-        console.error("【微信支付】支付失败:", err);
+        console.warn("【微信支付】requestPayment fail:", err?.errMsg);
+        hidePayingModal(); // 兜底：避免遮罩残留
+        uni.hideLoading();
 
-        // 判断支付取消还是失败
-        if (err.errMsg && err.errMsg.includes("cancel")) {
-          uni.showToast({
-            title: "支付已取消",
-            icon: "none",
-          });
-        } else {
-          uni.showModal({
-            title: "支付失败",
-            content: err.errMsg || "支付失败，请重试",
-            showCancel: false,
-          });
+        const msg = err?.errMsg || "";
+
+        if (msg.includes("cancel")) {
+          // ✅ 用户主动取消：静默，不弹失败、不跳页、不 reject 到外层
+          uni.showToast({ title: "已取消支付", icon: "none" });
+          resolve({ success: false, canceled: true });
+          return;
         }
-        reject(err);
+
+        // ✅ 真失败：弹明确原因
+        uni.showModal({
+          title: "支付失败",
+          content: msg.replace("requestPayment:fail ", "") || "支付失败，请重试",
+          showCancel: false,
+        });
+
+        resolve({ success: false, canceled: false }); // 不 reject，避免外层再弹一次
       },
 
       //移除 showPayResult函数：不再需要，统一在 handlePay中处理
@@ -714,7 +719,6 @@ const startPollingPaymentStatus = (paymentNo) => {
         clearInterval(pollingTimer);
         hidePayingModal(); // ✅
         uni.hideLoading();
-
 
         //------------------防御性写法（推荐）
         let redirected = false;
