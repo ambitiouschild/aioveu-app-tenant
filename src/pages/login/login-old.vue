@@ -7,7 +7,28 @@
       <!-- 小程序登录授权界面 -->
       <!-- #ifdef MP -->
       <button class="confirm-btn" @click.stop="getUserProfile">小程序登录授权</button>
-      <view class="tip">温馨提示:未注册可我不敌可爱小店的用户,初次登录时将完成注册</view>
+      <view class="tip">温馨提示:未注册可我不敌心动的用户,初次登录时将完成注册</view>
+
+<!--      <view class="privacy-body">-->
+<!--        <text class="desc">-->
+<!--          感谢您使用可我不敌心动！我们高度重视您的个人信息和隐私保护。在您使用我们的服务前，请仔细阅读并同意以下协议：-->
+<!--        </text>-->
+
+<!--        <view class="agreement-links">-->
+<!--          <text class="link" @click="previewAgreement('user')">《用户服务协议》</text>-->
+<!--          <text>和</text>-->
+<!--          <text class="link" @click="previewAgreement('privacy')">《隐私政策》</text>-->
+<!--        </view>-->
+
+<!--        <view class="agreement-checkbox" @click="toggleAgree">-->
+<!--          &lt;!&ndash; 圆形选择按钮 &ndash;&gt;-->
+<!--          <view class="circle-checkbox" :class="{ checked: hasAgreed }">-->
+<!--            <view v-if="hasAgreed" class="circle-checkbox-inner"></view>-->
+<!--          </view>-->
+<!--          <text class="checkbox-label">我已阅读并同意以上协议</text>-->
+<!--        </view>-->
+<!--      </view>-->
+
       <!-- #endif -->
 
       <!-- H5、Android、IOS登录授权界面 -->
@@ -74,6 +95,13 @@ const logining = ref(false);
 const countdown = ref(0);
 const timer = ref(null);
 const code = ref(undefined);
+// 用户是否同意协议的状态  // 统一使用一个 hasAgreed 变量
+const hasAgreed = ref(false);
+
+// 切换同意状态
+const toggleAgree = () => {
+  hasAgreed.value = !hasAgreed.value;
+};
 
 // 计算属性
 const isCorretPhoneNumber = computed(() => {
@@ -485,5 +513,99 @@ const toLogin = async () => {
   text-align: center;
   font-family: yticon;
   font-weight: bold;
+}
+
+.privacy-body {
+  padding: 20rpx 40rpx 40rpx;
+
+  .desc {
+    font-size: 28rpx;
+    line-height: 1.6;
+    color: #666;
+    margin-bottom: 30rpx;
+  }
+
+  .agreement-links {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    margin-bottom: 40rpx;
+
+    .link {
+      color: #165dff;
+      margin: 0 10rpx;
+    }
+  }
+
+  .agreement-checkbox {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20rpx 0;
+
+    .circle-checkbox {
+      width: 40rpx;
+      height: 40rpx;
+      border: 2rpx solid #dcdfe6;
+      border-radius: 50%;
+      margin-right: 20rpx;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.3s;
+
+      &.checked {
+        background: #165dff;
+        border-color: #165dff;
+      }
+
+      .circle-checkbox-inner {
+        width: 16rpx;
+        height: 16rpx;
+        background: #fff;
+        border-radius: 50%;
+      }
+    }
+
+    .checkbox-label {
+      font-size: 28rpx;
+      color: #333;
+    }
+  }
+}
+
+.privacy-footer {
+  display: flex;
+  border-top: 1rpx solid #f0f0f0;
+
+  .btn {
+    flex: 1;
+    height: 100rpx;
+    line-height: 100rpx;
+    font-size: 32rpx;
+    border: none;
+    border-radius: 0;
+    background: none;
+
+    &.disagree {
+      color: #666;
+      border-right: 1rpx solid #f0f0f0;
+    }
+
+    &.agree {
+      color: #165dff;
+      background: #fff;
+
+      &.disabled {
+        color: #c0c4cc;
+        background: #f5f7fa;
+      }
+    }
+
+    &::after {
+      border: none;
+    }
+  }
 }
 </style>

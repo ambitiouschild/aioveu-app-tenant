@@ -445,7 +445,7 @@ function handleTokenExpiredSync() {
 
   setTimeout(() => {
     uni.reLaunch({
-      url: "/packageA/pages/login/login",
+      url: "/pages/login/login",
     });
     isTokenExpiredHandling = false;
   }, 1500);

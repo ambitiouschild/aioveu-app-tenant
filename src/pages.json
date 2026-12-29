@@ -15,7 +15,8 @@
     {
       "path": "pages/index/index",
       "style": {
-        "navigationStyle": "custom"
+        "navigationStyle": "custom",
+        "navigationBarTitleText": "商城首页"
       }
     },
     {
@@ -129,19 +130,6 @@
           "path": "pages/mine/settings/network/index",
           "style": {
             "navigationBarTitleText": "网络检测"
-          }
-        },
-        //        {
-        //          "path": "pages/login/index",
-        //          "style": {
-        //            "navigationBarTitleText": "登录"
-        //          }
-        //        },
-
-        {
-          "path": "pages/login/login",
-          "style": {
-            "navigationBarTitleText": "商城登录"
           }
         },
 
