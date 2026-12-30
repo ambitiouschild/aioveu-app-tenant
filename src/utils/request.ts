@@ -302,15 +302,17 @@ export default async function request<T>(options: UniApp.RequestOptions): Promis
     // 构建最终请求头
     const requestHeaders = { ...processedConfig.header };
 
-    console.log("构建最终请求头:{}", requestHeaders);
+    // console.log("构建最终请求头:{}", requestHeaders);
 
     // API 传入的 Authorization（Basic）优先级最高
     if (options.header?.Authorization) {
       requestHeaders.Authorization = options.header.Authorization;
     }
     console.log("[req] url:", fullUrl);
-    console.log("[req] body:", processedConfig.data);
-    console.log("[req] auth:", requestHeaders.Authorization);
+    // console.log("[req] body:", processedConfig.data);
+    // console.log("[req] auth:", requestHeaders.Authorization);
+
+
     // console.log("🔧 最终请求配置:", {
     //   url: fullUrl,
     //   method: processedConfig.method,

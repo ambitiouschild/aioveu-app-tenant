@@ -556,7 +556,7 @@ const loadData = async (isRefresh = false) => {
 const loadCarouselData = async () => {
   try {
     const response = await getAdvertList();
-    console.log("获取轮播图广告列表:", response);
+    // console.log("获取轮播图广告列表:", response);
 
     if (response && Array.isArray(response)) {
       carouselList.value = response;
@@ -588,7 +588,7 @@ const loadCategoriesData = async () => {
 const loadAdvertsData = async () => {
   try {
     const response = await SmsHomeAdvertAPI.getPage();
-    console.log("获取广告列表:", response);
+    // console.log("获取广告列表:", response);
 
     if (response) {
       adverts.value = response;
@@ -605,7 +605,7 @@ const loadGoodsData = async () => {
   try {
     const res = await listSpuPages();
     // const res = await listSeckillingSpusWithActivity();
-    console.log("获取秒杀商品列表:", res);
+    // console.log("获取秒杀商品列表:", res);
 
     // ✅ 兼容两种后端返回：
     //  新：{ activity: {...}, list: [...] }

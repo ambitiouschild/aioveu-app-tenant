@@ -42,7 +42,7 @@ const checkTokenStatus = async () => {
   if (userStore.token && userStore.isTokenExpiring && userStore.refreshToken) {
     try {
       await userStore.refreshAccessToken();
-      console.log("令牌静默刷新成功");
+      // console.log("令牌静默刷新成功");
     } catch (error) {
       console.log("令牌静默刷新失败，用户下次操作时会提示重新登录");
     }

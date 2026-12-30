@@ -459,7 +459,7 @@ const handleSubmit = async () => {
     orderSource: "APP", // 订单来源
   };
 
-  console.log("订单提交数据:", submitData);
+  // console.log("订单提交数据:", submitData);
 
   //确认订单页面，提交后应该生成订单，然后跳转到支付页面让用户选择支付方式并完成支付。这不是直接支付，是正确的流程。
   // 确认对话框

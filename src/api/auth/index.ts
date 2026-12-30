@@ -41,9 +41,9 @@ const AuthAPI = {
     // console.log("微信登录code", code);
     //code: "0a106x000bOLFV1Pis000Tsiqh306x0u"传递的应该是字符串而不是对象
     const clientId = getClientId() || CLIENT_CONFIG.CLIENT_ID;
-    console.log("登录使用客户端ID:", clientId);
+    // console.log("登录使用客户端ID:", clientId);
     const basicAuth =  CLIENT_CONFIG.getBASIC_AUTH();
-    console.log("动态生成的认证头:", basicAuth);
+    // console.log("动态生成的认证头:", basicAuth);
 
 
     return request<LoginResult>({
@@ -75,9 +75,9 @@ const AuthAPI = {
     // console.log("微信登录code", code);
     //code: "0a106x000bOLFV1Pis000Tsiqh306x0u"传递的应该是字符串而不是对象
     const clientId = getClientId() || CLIENT_CONFIG.CLIENT_ID;
-    console.log("登录使用客户端ID:", clientId);
+    // console.log("登录使用客户端ID:", clientId);
     const basicAuth =  CLIENT_CONFIG.getBASIC_AUTH();
-    console.log("动态生成的认证头:", basicAuth);
+    // console.log("动态生成的认证头:", basicAuth);
 
 
     return request<LoginResult>({

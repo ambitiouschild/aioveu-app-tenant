@@ -162,10 +162,10 @@ const { hasLogin } = storeToRefs(userStore);
 const showLoginPopup = ref(false);
 
 const openLoginPopup = () => {
-  console.log("[购物车] openLoginPopup 被调用, hasLogin=", hasLogin.value);
+  // console.log("[购物车] openLoginPopup 被调用, hasLogin=", hasLogin.value);
   if (hasLogin.value) return; // 已登录不弹
   showLoginPopup.value = true;
-  console.log("[购物车] showLoginPopup =", showLoginPopup.value);
+  // console.log("[购物车] showLoginPopup =", showLoginPopup.value);
 };
 const closeLoginPopup = () => {
   showLoginPopup.value = false;
@@ -289,7 +289,7 @@ const loadData = async () => {
 
     // 调用API获取购物车列表
     const response = await getCart();
-    console.log("购物车原始数据:", response);
+    // console.log("购物车原始数据:", response);
 
     // 处理数据，确保每个商品都有stock
     cartItemList.value = (response || []).map((item) => {
