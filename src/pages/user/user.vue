@@ -181,8 +181,21 @@ const onProfileConfirm = async (data) => {
 
     // 1. 头像若是 chooseAvatar 的临时路径，先传 CDN 拿永久 URL（有就传，没有跳过）
     let avatar = data.avatarUrl;
-    if (avatar && !avatar.startsWith("http")) {
-      avatar = await FileAPI.upload(avatar); // ← 换成你项目的上传方法
+    // if (avatar && !avatar.startsWith("http")) {
+    //   //http://tmp/... → startsWith("http") = true → 不会上传！直接把临时路径存了 → 又是你之前那个“头像没换”的坑。
+    //   avatar = await FileAPI.upload(avatar); // ← 换成你项目的上传方法
+    // }
+    if (avatar && !avatar.includes("cdn.aioveu.com")) {
+      try {
+        const fileInfo = await FileAPI.upload(avatar); // { name, url }
+        console.log("upload返回:", fileInfo, "类型:", typeof fileInfo);
+        avatar = fileInfo?.url || ""; // ✅ 取 url 字符串
+        console.log("upload返回avatar:", avatar);
+        if (typeof avatar !== "string") avatar = "";
+      } catch (e) {
+        console.error("头像上传失败", e);
+        avatar = ""; // 兜底：不阻断昵称/手机号保存
+      }
     }
 
     // 2. 调后端更新会员信息（nickName / avatarUrl / mobile / phoneCode）
