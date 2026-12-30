@@ -71,6 +71,8 @@ const CACHE_CONFIG = {
   TIMESTAMP_KEY: "category_timestamp",
 };
 
+const CATE_LIST_STORE_KEY = "category_list_store"; // ✅ 分类列表本地缓存
+
 // 响应式数据
 const sizeCalcState = ref(false); // 是否已计算尺寸
 const tabScrollTop = ref(0); // 右侧滚动位置
@@ -337,27 +339,25 @@ const processApiData = (categoryList) => {
   sortCategories();
 
   // 更新时间戳
-  lastLoadTime.value = now; // ✅ 这里要更新
+  lastLoadTime.value = now;
 
-  // 更新数据版本
-  dataVersion.value++;
+  // ✅ 只有数据真的变了，才版本+1 + 重置尺寸计算（避免骨架屏反复闪）
+  const isSameData =
+    sortedCache.version === dataVersion.value && sortedCache.flist.length === nextFlist.length;
+  if (!isSameData) {
+    dataVersion.value++;
+    sizeCalcState.value = false;
+  }
   setStorage(CACHE_CONFIG.VERSION_KEY, dataVersion.value);
   setStorage(CACHE_CONFIG.TIMESTAMP_KEY, Date.now());
 
-  // ❌ 注释掉这行，不要重置选中状态
-  // // 默认选中第一个
-  // if (flist.value.length > 0) {
-  //   currentId.value = flist.value[0].id
-  // }
-
-  // ✅ 关键：重置尺寸计算状态  只有真正更新数据时才设为 false
-  /*    你的思路完全正确：
-      不需要每次点击都设置 false
-      只需要在数据真正更新时设置 false
-      这样点击时如果有新数据，就会重新计算
-      如果没有新数据（使用缓存），就使用已有的计算*/
-
-  sizeCalcState.value = false;
+  // ✅ 写列表本地缓存（下次进页面秒显）
+  setStorage(CATE_LIST_STORE_KEY, {
+    time: now,
+    flist: flist.value,
+    slist: slist.value,
+    tlist: tlist.value,
+  });
 
   // console.log("数据加载完成:", {
   //   一级分类: flist.value.length,
@@ -557,7 +557,6 @@ const startAutoRefresh = () => {
     () => {
       // console.log("定时刷新分类数据");
       loadData();
-      nextTick();
     },
     5 * 60 * 1000
   );
@@ -938,14 +937,13 @@ const checkShouldRefresh = async (timeSinceLastLoad) => {
   // 条件1：首次加载
   if (lastLoadTime.value === 0) return true;
 
-  // 条件2：超过缓存时间（3分钟）
-  if (timeSinceLastLoad > CACHE_CONFIG.DURATION) return true;
+  // 条件2：超过缓存时间（5分钟）
+  if (timeSinceLastLoad > 5 * 60 * 1000) return true;
 
-  // 条件4：检查网络类型
+  // 条件3：好网络下也拉长到5分钟（原来1分钟导致缓存几乎失效）
   const network = await getNetworkType();
   if (network === "wifi" || network === "4g") {
-    // 好网络下，1分钟以上就刷新
-    if (timeSinceLastLoad > 60 * 1000) return true;
+    if (timeSinceLastLoad > 5 * 60 * 1000) return true;
   }
 
   return false;
@@ -1130,17 +1128,25 @@ const selectCategoryById = async (firstId) => {
 onShow(async () => {
   console.log("页面显示");
 
-  // 获取当前网络类型
-  getNetworkType();
+  getNetworkType(); // 不 await，顺手拿一下
 
-  // 检查缓存是否过期  这样用户每次回到页面都会检查更新，体验更好，也不会过度刷新。
-  await loadData(); // ← 加 await // loadData内部会检查3分钟缓存  // 只在这里加载一次
-
-  await nextTick();
-  if (!sizeCalcState.value && slist.value.length > 0) {
-    await calculateSizes(); // ✅ 首屏主动算一次，算完骨架屏自动切真实列表
+  // ✅ 有缓存：先算尺寸秒显真实内容，不等网络
+  if (flist.value.length > 0) {
+    await nextTick();
+    if (!sizeCalcState.value && slist.value.length > 0) {
+      await calculateSizes();
+    }
   }
 
+  // ✅ 网络请求后台跑，回来再增量刷新（不阻塞首屏）
+  loadData().then(async () => {
+    await nextTick();
+    if (!sizeCalcState.value && slist.value.length > 0) {
+      await calculateSizes();
+    }
+  });
+
+  // 首页分类图标跳转过来的选中
   const cid = uni.getStorageSync("PENDING_CATEGORY_ID");
   if (cid) {
     uni.removeStorageSync("PENDING_CATEGORY_ID");
@@ -1155,11 +1161,22 @@ onMounted(() => {
   // 读取缓存版本
   const savedVersion = getStorage(CACHE_CONFIG.VERSION_KEY, 0);
   dataVersion.value = parseInt(savedVersion) || 0;
-  // ❌ 删掉这里的 loadData()，交给 onShow 统一管
-  // 启动定时刷新
-  startAutoRefresh();
 
-  // 小程序环境不支持 document.addEventListener 移除所有 document 和 window 事件监听
+  // ✅ 先读本地缓存，秒显左侧分类，不等网络
+  const cached = getStorage(CATE_LIST_STORE_KEY, null);
+  if (cached && cached.flist && cached.flist.length) {
+    flist.value = cached.flist;
+    slist.value = cached.slist || [];
+    tlist.value = cached.tlist || [];
+    lastLoadTime.value = cached.time || 0;
+    // 同步到排序缓存，避免 sortCategories 误判
+    sortedCache.version = dataVersion.value;
+    sortedCache.flist = cached.flist;
+    sortedCache.slist = cached.slist || [];
+    sortedCache.tlist = cached.tlist || [];
+  }
+
+  startAutoRefresh();
 });
 
 onUnmounted(() => {
