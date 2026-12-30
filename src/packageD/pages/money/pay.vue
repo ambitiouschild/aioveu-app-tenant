@@ -298,7 +298,7 @@ const payOptions = computed(() =>
 
 // 页面加载时执行
 onLoad((options) => {
-  console.log("========>> 进入支付页面, 参数：", options);
+  // console.log("========>> 进入支付页面, 参数：", options);
 
   // 从页面参数中获取订单信息
   // ✅ 页面展示
@@ -316,12 +316,12 @@ onLoad((options) => {
   // 或者从用户信息获取
   // appId.value = userStore.userInfo.appId || '';
 
-  console.log("支付页面加载完成:", {
-    orderSn: orderSn.value,
-    paymentNo: paymentNo.value,
-    paymentAmount: paymentAmount.value,
-    balance: balance.value,
-  });
+  // console.log("支付页面加载完成:", {
+  //   orderSn: orderSn.value,
+  //   paymentNo: paymentNo.value,
+  //   paymentAmount: paymentAmount.value,
+  //   balance: balance.value,
+  // });
 });
 
 /**
@@ -331,10 +331,10 @@ onLoad((options) => {
 const changePayType = (channel, method) => {
   paymentChannel.value = channel;
   paymentMethod.value = method;
-  console.log("✅ 切换支付：", {
-    channel: paymentChannel.value,
-    method: paymentMethod.value,
-  });
+  // console.log("✅ 切换支付：", {
+  //   channel: paymentChannel.value,
+  //   method: paymentMethod.value,
+  // });
 };
 
 /**
@@ -433,7 +433,7 @@ const handlePay = async () => {
   try {
     // 将页面显示的元转换为分
     const amountInFen = Math.round(paymentAmount.value * 100);
-    console.log("金额转换：页面显示=", paymentAmount.value, "元，后端需要=", amountInFen, "分");
+    // console.log("金额转换：页面显示=", paymentAmount.value, "元，后端需要=", amountInFen, "分");
 
     // 调用支付接口
     // ✅ 这里用 paymentNo
@@ -446,7 +446,7 @@ const handlePay = async () => {
       paymentAmount: amountInFen, // 保持单位为分进行比较（推荐）
     });
 
-    console.log("【后端】返回前端调用第三方支付所需的支付参数", response);
+    // console.log("【后端】返回前端调用第三方支付所需的支付参数", response);
 
     // if (response.code !== "00000") {
     //   throw new Error(response.message || "创建支付失败");
@@ -578,21 +578,21 @@ const handlePay = async () => {
 // 处理JSAPI支付（小程序/公众号）
 const handleJsapiPay = (paymentData) => {
   return new Promise((resolve, reject) => {
-    console.log("【前端】调用微信支付JSAPI接口，参数:", paymentData);
+    // console.log("【前端】调用微信支付JSAPI接口，参数:", paymentData);
 
     // 改为：
     let paymentParams = {};
 
     // 先打印看看数据结构
-    console.log("【微信支付】paymentData:", paymentData);
-    console.log("【微信支付】paymentData.paymentParams:", paymentData.payParams);
-    console.log("【微信支付】paymentData.paymentParams 类型:", typeof paymentData.payParams);
+    // console.log("【微信支付】paymentData:", paymentData);
+    // console.log("【微信支付】paymentData.paymentParams:", paymentData.payParams);
+    // console.log("【微信支付】paymentData.paymentParams 类型:", typeof paymentData.payParams);
 
     if (typeof paymentData.payParams === "string") {
       // 如果是字符串，尝试解析 JSON
       try {
         paymentParams = JSON.parse(paymentData.payParams);
-        console.log("【微信支付】从字符串解析 paymentParams:", paymentParams);
+        // console.log("【微信支付】从字符串解析 paymentParams:", paymentParams);
       } catch (e) {
         console.error("❌ 解析 JSON 字符串失败:", e);
         uni.showToast({
@@ -605,7 +605,7 @@ const handleJsapiPay = (paymentData) => {
     } else if (typeof paymentData.payParams === "object" && paymentData.payParams !== null) {
       // 如果已经是对象，直接使用
       paymentParams = paymentData.payParams;
-      console.log("【微信支付】直接使用对象 paymentParams:", paymentParams);
+      // console.log("【微信支付】直接使用对象 paymentParams:", paymentParams);
     } else {
       console.error("❌ paymentParams 格式不支持:", typeof paymentData.payParams);
       uni.showToast({
@@ -615,7 +615,7 @@ const handleJsapiPay = (paymentData) => {
       reject(new Error("paymentParams 格式不支持"));
       return;
     }
-    console.log("【微信支付】解析后的 paymentParams:", paymentParams);
+    // console.log("【微信支付】解析后的 paymentParams:", paymentParams);
 
     // 调用微信支付
     uni.requestPayment({
