@@ -1,337 +1,368 @@
 <template>
   <view class="container">
-    <!-- 轮播图区域 -->
-    <view class="carousel">
-      <swiper indicator-dots circular="true" duration="400" autoplay>
-        <swiper-item class="swiper-item" v-for="(item, index) in goodsInfo.album" :key="index">
-          <view class="image-wrapper">
-            <image :src="item" class="loaded" mode="aspectFill" lazy-load></image>
-          </view>
-        </swiper-item>
-      </swiper>
-    </view>
+    <!-- ✅ 骨架屏：加载中显示 -->
+    <block v-if="pageLoading">
+      <view class="sk-carousel"></view>
+      <view class="sk-section">
+        <view class="sk-title"></view>
+        <view class="sk-price"></view>
+        <view class="sk-row"></view>
+      </view>
+      <view class="sk-section">
+        <view class="sk-line" v-for="n in 4" :key="n"></view>
+      </view>
+      <view class="sk-section sk-detail">
+        <view class="sk-line" v-for="n in 6" :key="n"></view>
+      </view>
+    </block>
 
-    <!-- 商品基本信息 -->
-    <view class="introduce-section">
-      <text class="title">{{ goodsInfo.name }}</text>
-      <view class="price-box">
-        <text class="price-tip">¥</text>
-        <text class="price">{{ formatMoney(goodsInfo.price) }}</text>
-        <text class="m-price">¥{{ formatMoney(goodsInfo.originPrice) }}</text>
-        <!-- <text class="coupon-tip">7折</text> -->
+    <!-- ✅ 真实内容：加载完才渲染 -->
+    <block v-if="!pageLoading">
+      <!-- 轮播图区域 -->
+      <view class="carousel">
+        <swiper indicator-dots circular="true" duration="400" autoplay>
+          <swiper-item class="swiper-item" v-for="(item, index) in goodsInfo.album" :key="index">
+            <image :src="item" class="swiper-img" mode="aspectFill" lazy-load></image>
+          </swiper-item>
+        </swiper>
       </view>
-      <view class="bot-row">
-        <text>销量: {{ goodsInfo.sales || 0 }}</text>
-        <text>库存: {{ selectedSku.stock || 0 }}</text>
-        <text>浏览量: {{ goodsInfo.viewCount || 768 }}</text>
-      </view>
-    </view>
 
-    <!-- 分享活动区域 -->
-    <view class="share-section" @click="handleShare">
-      <view class="share-icon">
-        <text class="yticon icon-xingxing"></text>
-        返
-      </view>
-      <text class="tit">该商品分享可领49减10红包</text>
-      <text class="yticon icon-bangzhu1"></text>
-      <view class="share-btn">
-        立即分享
-        <text class="yticon icon-you"></text>
-      </view>
-    </view>
-
-    <!-- 商品属性信息列表 -->
-    <view class="c-list">
-      <!-- 规格选择 -->
-      <view class="c-row b-b" @click="toggleSpec('all')">
-        <text class="tit">购买类型</text>
-        <view class="con">
-          <text v-if="selectedSku.name" class="selected-text">
-            {{ selectedSku.name }}
-          </text>
-          <text v-else class="selected-text">请选择规格</text>
+      <!-- 商品基本信息 -->
+      <view class="introduce-section">
+        <text class="title">{{ goodsInfo.name }}</text>
+        <view class="price-box">
+          <text class="price-tip">¥</text>
+          <text class="price">{{ formatMoney(goodsInfo.price) }}</text>
+          <text class="m-price">¥{{ formatMoney(goodsInfo.originPrice) }}</text>
+          <!-- <text class="coupon-tip">7折</text> -->
         </view>
-        <text class="yticon icon-you"></text>
-      </view>
-
-      <!-- 购买数量 -->
-      <view class="c-row b-b">
-        <text class="tit">购买数量</text>
-        <view class="con">
-          <view class="stepper">
-            <view class="minus" :class="{ disabled: quantity <= 1 }" @click="decreaseQuantity">
-              <text class="yticon icon-jianhao"></text>
-            </view>
-            <input
-              class="input"
-              type="number"
-              v-model="quantity"
-              @blur="handleQuantityBlur"
-              @input="handleQuantityInput"
-            />
-            <view
-              class="plus"
-              :class="{ disabled: quantity >= maxQuantity }"
-              @click="increaseQuantity"
-            >
-              <text class="yticon icon-jia"></text>
-            </view>
-          </view>
+        <view class="bot-row">
+          <text>销量: {{ goodsInfo.sales || 0 }}</text>
+          <text>库存: {{ selectedSku.stock || 0 }}</text>
+          <text>浏览量: {{ goodsInfo.viewCount || 768 }}</text>
         </view>
       </view>
 
-      <!-- 优惠券 -->
-      <view class="c-row b-b">
-        <text class="tit">优惠券</text>
-        <view class="con" @click="openCouponPopup">
-          <text class="t-r red">领取优惠券</text>
+      <!-- 分享活动区域 -->
+      <view class="share-section" @click="handleShare">
+        <view class="share-icon">
+          <text class="yticon icon-xingxing"></text>
+          返
         </view>
-        <text class="yticon icon-you"></text>
-      </view>
-
-      <!-- 促销活动 -->
-      <view class="c-row b-b">
-        <text class="tit">促销活动</text>
-        <view class="con-list">
-          <text>新人首单送20元无门槛代金券</text>
-          <text>订单满50减10</text>
-          <text>订单满100减30</text>
-          <text>单笔购买满两件免邮费</text>
+        <text class="tit">该商品分享可领49减10红包</text>
+        <text class="yticon icon-bangzhu1"></text>
+        <view class="share-btn">
+          立即分享
+          <text class="yticon icon-you"></text>
         </view>
       </view>
 
-      <!-- 服务保障 -->
-      <view class="c-row b-b">
-        <text class="tit">服务</text>
-        <view class="bz-list con">
-          <text>7天无理由退换货 ·</text>
-          <text>假一赔十 ·</text>
-        </view>
-      </view>
-    </view>
-
-    <!-- 用户评价区域 -->
-    <view class="eva-section">
-      <view class="e-header">
-        <text class="tit">评价</text>
-        <text>(86)</text>
-        <text class="tip">好评率 100%</text>
-        <text class="yticon icon-you"></text>
-      </view>
-      <view class="eva-box">
-        <image
-          class="portrait"
-          src="http://img3.imgtn.bdimg.com/it/u=1150341365,1327279810&fm=26&gp=0.jpg"
-          mode="aspectFill"
-          lazy-load
-        ></image>
-        <view class="right">
-          <text class="name">可我不敌心动</text>
-          <text class="con">
-            商品收到了，79元两件，质量不错，试了一下有点瘦，但是加个外罩很漂亮，我很喜欢,可我不敌心动
-          </text>
-          <view class="bot">
-            <text class="attr">购买类型：XL 红色</text>
-            <text class="time">2026-03-24 10:21</text>
-          </view>
-        </view>
-      </view>
-    </view>
-
-    <!-- 商品图文详情 -->
-    <view class="detail-desc">
-      <view class="d-header">
-        <text>图文详情</text>
-      </view>
-      <rich-text :nodes="formattedSpuDetail"></rich-text>
-    </view>
-
-    <!-- 底部操作菜单（固定定位） -->
-    <view class="page-bottom">
-      <!-- 首页导航 -->
-      <navigator url="/pages/index/index" open-type="switchTab" class="p-b-btn">
-        <text class="yticon icon-xiatubiao--copy"></text>
-        <text>首页</text>
-      </navigator>
-
-      <!-- 购物车导航 -->
-      <navigator url="/pages/cart/cart" open-type="switchTab" class="p-b-btn">
-        <text class="yticon icon-gouwuche"></text>
-        <text>购物车</text>
-      </navigator>
-
-      <!-- 收藏按钮 -->
-      <view class="p-b-btn" :class="{ active: isFavorite }" @click="toggleFavorite">
-        <text class="yticon icon-shoucang"></text>
-        <text>收藏</text>
-      </view>
-
-      <!-- 购买操作按钮组 -->
-      <view class="action-btn-group">
-        <!-- 立即购买按钮 -->
-        <button type="primary" class="action-btn no-border buy-now-btn" @click="handleBuyNow">
-          立即购买
-        </button>
-        <!-- 加入购物车按钮 -->
-        <button type="primary" class="action-btn no-border add-cart-btn" @click="handleAddToCart">
-          加入购物车
-        </button>
-      </view>
-    </view>
-
-    <!-- 规格选择弹窗（模态层） -->
-    <view
-      class="popup spec"
-      :class="specClass"
-      @touchmove.stop.prevent="stopPrevent"
-      @click="toggleSpec('close')"
-    >
-      <!-- 遮罩层 -->
-      <view class="mask"></view>
-
-      <!-- 规格选择内容区域 -->
-      <view class="layer attr-content" @click.stop="stopPrevent">
-        <!-- 顶部商品信息 -->
-        <view class="a-t">
-          <image :src="selectedSku.picUrl" mode="aspectFill" />
-          <view class="right">
-            <text class="price">¥{{ formatMoney(selectedSku.price) }}</text>
-            <text class="stock">库存：{{ selectedSku.stock || 0 }}件</text>
-            <view class="selected">
-              已选：
-              <text
-                v-for="(sItem, sIndex) in selectedSpecValues"
-                :key="sIndex"
-                class="selected-text"
-              >
-                {{ sItem.value }}
-              </text>
-            </view>
-
-            <!-- 添加规格状态提示 -->
-<!--            <view class="spec-status">-->
-<!--              <text-->
-<!--                :class="{-->
-<!--                  'text-success': isSpecComplete,-->
-<!--                  'text-warning': !isSpecComplete && selectedSpecValues.length > 0,-->
-<!--                  'text-error': false,-->
-<!--                }"-->
-<!--              >-->
-<!--                {{ specHintText }}-->
-<!--              </text>-->
-<!--            </view>-->
-
-
-          </view>
-        </view>
-
-        <!--        // 2. 在模板中直接显示提示-->
-<!--        <view class="spec-section" v-if="specHintText">-->
-<!--          <text>{{ specHintText }}</text>-->
-<!--        </view>-->
-
-        <!-- 规格选项列表 -->
-        <view v-for="(spec, specIndex) in specList" :key="spec.id || specIndex" class="attr-list">
-          <text>{{ spec.name }}</text>
-          <view class="item-list">
-            <text
-              v-for="(specItem, specItemIndex) in spec.values"
-              :key="specItem.id"
-              class="tit"
-              :class="{
-                selected: specItem.selected,
-                disabled: !checkSpecAvailable(specIndex, specItemIndex),
-              }"
-              @click="handleSelectSpec(specIndex, specItemIndex)"
-            >
-              {{ specItem.value }}
+      <!-- 商品属性信息列表 -->
+      <view class="c-list">
+        <!-- 规格选择 -->
+        <view class="c-row b-b" @click="toggleSpec('all')">
+          <text class="tit">购买类型</text>
+          <view class="con">
+            <text v-if="selectedSku.name" class="selected-text">
+              {{ selectedSku.name }}
             </text>
+            <text v-else class="selected-text">请选择规格</text>
           </view>
+          <text class="yticon icon-you"></text>
         </view>
 
         <!-- 购买数量 -->
-        <view class="quantity-section">
-          <text class="quantity-label">购买数量</text>
-          <view class="quantity-stepper">
-            <view class="minus" :class="{ disabled: quantity <= 1 }" @click="decreaseQuantity">
-              <text class="yticon icon-jianhao"></text>
-            </view>
-            <input
-              class="input"
-              type="number"
-              v-model="quantity"
-              @blur="handleQuantityBlur"
-              @input="handleQuantityInput"
-            />
-            <view
-              class="plus"
-              :class="{ disabled: quantity >= maxQuantity }"
-              @click="increaseQuantity"
-            >
-              <text class="yticon icon-jia"></text>
+        <view class="c-row b-b">
+          <text class="tit">购买数量</text>
+          <view class="con">
+            <view class="stepper">
+              <view class="minus" :class="{ disabled: quantity <= 1 }" @click="decreaseQuantity">
+                <text class="yticon icon-jianhao"></text>
+              </view>
+              <input
+                class="input"
+                type="number"
+                v-model="quantity"
+                @blur="handleQuantityBlur"
+                @input="handleQuantityInput"
+              />
+              <view
+                class="plus"
+                :class="{ disabled: quantity >= maxQuantity }"
+                @click="increaseQuantity"
+              >
+                <text class="yticon icon-jia"></text>
+              </view>
             </view>
           </view>
         </view>
 
-        <!-- 完成按钮 -->
-        <button class="btn" @click="handleConfirmSpec">完成</button>
+        <!-- 优惠券 -->
+        <view class="c-row b-b">
+          <text class="tit">优惠券</text>
+          <view class="con" @click="openCouponPopup">
+            <text class="t-r red">领取优惠券</text>
+          </view>
+          <text class="yticon icon-you"></text>
+        </view>
+
+        <!-- 促销活动 -->
+        <view class="c-row b-b">
+          <text class="tit">促销活动</text>
+          <view class="con-list">
+            <text>新人首单送20元无门槛代金券</text>
+            <text>订单满50减10</text>
+            <text>订单满100减30</text>
+            <text>单笔购买满两件免邮费</text>
+          </view>
+        </view>
+
+        <!-- 服务保障 -->
+        <view class="c-row b-b">
+          <text class="tit">服务</text>
+          <view class="bz-list con">
+            <text>7天无理由退换货 ·</text>
+            <text>假一赔十 ·</text>
+          </view>
+        </view>
       </view>
-    </view>
 
-    <!-- 优惠券弹窗 -->
-    <view>
-      <uni-popup ref="couponPopupRef" class="coupon-popup" type="bottom">
-        <view class="coupon-container">
-          <view class="coupon-item">
-            <uni-row>
-              <uni-col :span="10">
-                <view class="coupon-item__left">
-                  <view class="coupon-left-content">
-                    <view>
-                      <text class="coupon-discount">1</text>
-                      折
-                    </view>
-                    <view class="coupon-condition">满1000元可用</view>
-                  </view>
-                </view>
-              </uni-col>
-              <uni-col :span="14">
-                <view class="coupon-item__right">
-                  <view class="coupon-right-content">
-                    <view class="coupon-info">
-                      <view>
-                        <uni-tag text="通用" type="error" :inverted="true" :circle="true"></uni-tag>
-                      </view>
-                      <view class="coupon-desc">全场通用</view>
-                    </view>
-                    <view class="coupon-actions">
-                      <text class="coupon-validity">领取2天有效</text>
-                      <view>
-                        <button size="mini" type="warn" @click="handleClaimCoupon">立即领取</button>
-                      </view>
-                    </view>
-                  </view>
-                </view>
-              </uni-col>
-            </uni-row>
+      <!-- 用户评价区域 -->
+      <view class="eva-section">
+        <view class="e-header">
+          <text class="tit">评价</text>
+          <text>(86)</text>
+          <text class="tip">好评率 100%</text>
+          <text class="yticon icon-you"></text>
+        </view>
+        <view class="eva-box">
+          <image
+            class="portrait"
+            src="http://img3.imgtn.bdimg.com/it/u=1150341365,1327279810&fm=26&gp=0.jpg"
+            mode="aspectFill"
+            lazy-load
+          ></image>
+          <view class="right">
+            <text class="name">可我不敌心动</text>
+            <text class="con">
+              商品收到了，79元两件，质量不错，试了一下有点瘦，但是加个外罩很漂亮，我很喜欢,可我不敌心动
+            </text>
+            <view class="bot">
+              <text class="attr">购买类型：XL 红色</text>
+              <text class="time">2026-03-24 10:21</text>
+            </view>
           </view>
         </view>
-      </uni-popup>
-    </view>
+      </view>
 
-    <!-- 分享组件 -->
-    <share ref="shareRef" :contentHeight="580" :shareList="shareList"></share>
+      <!-- 商品图文详情 -->
+      <view class="detail-desc">
+        <view class="d-header">
+          <text>图文详情</text>
+        </view>
+        <rich-text :nodes="formattedSpuDetail"></rich-text>
+      </view>
+
+      <!-- 底部操作菜单（固定定位） -->
+      <view class="page-bottom">
+        <!-- 首页导航 -->
+        <navigator url="/pages/index/index" open-type="switchTab" class="p-b-btn">
+          <text class="yticon icon-xiatubiao--copy"></text>
+          <text>首页</text>
+        </navigator>
+
+        <!-- 购物车导航 -->
+        <navigator url="/pages/cart/cart" open-type="switchTab" class="p-b-btn">
+          <text class="yticon icon-gouwuche"></text>
+          <text>购物车</text>
+        </navigator>
+
+        <!-- 收藏按钮 -->
+        <view class="p-b-btn" :class="{ active: isFavorite }" @click="toggleFavorite">
+          <text class="yticon icon-shoucang"></text>
+          <text>收藏</text>
+        </view>
+
+        <!-- 购买操作按钮组 -->
+        <view class="action-btn-group">
+          <!-- 立即购买按钮 -->
+          <button type="primary" class="action-btn no-border buy-now-btn" @click="handleBuyNow">
+            立即购买
+          </button>
+          <!-- 加入购物车按钮 -->
+          <button type="primary" class="action-btn no-border add-cart-btn" @click="handleAddToCart">
+            加入购物车
+          </button>
+        </view>
+      </view>
+
+      <!-- 规格选择弹窗（模态层） -->
+      <view
+        class="popup spec"
+        :class="specClass"
+        @touchmove.stop.prevent="stopPrevent"
+        @click="toggleSpec('close')"
+      >
+        <!-- 遮罩层 -->
+        <view class="mask"></view>
+
+        <!-- 规格选择内容区域 -->
+        <view class="layer attr-content" @click.stop="stopPrevent">
+          <!-- 顶部商品信息 -->
+          <view class="a-t">
+            <image :src="selectedSku.picUrl" mode="aspectFill" />
+            <view class="right">
+              <text class="price">¥{{ formatMoney(selectedSku.price) }}</text>
+              <text class="stock">库存：{{ selectedSku.stock || 0 }}件</text>
+              <view class="selected">
+                已选：
+                <text
+                  v-for="(sItem, sIndex) in selectedSpecValues"
+                  :key="sIndex"
+                  class="selected-text"
+                >
+                  {{ sItem.value }}
+                </text>
+              </view>
+
+              <!-- 添加规格状态提示 -->
+              <!--            <view class="spec-status">-->
+              <!--              <text-->
+              <!--                :class="{-->
+              <!--                  'text-success': isSpecComplete,-->
+              <!--                  'text-warning': !isSpecComplete && selectedSpecValues.length > 0,-->
+              <!--                  'text-error': false,-->
+              <!--                }"-->
+              <!--              >-->
+              <!--                {{ specHintText }}-->
+              <!--              </text>-->
+              <!--            </view>-->
+            </view>
+          </view>
+
+          <!--        // 2. 在模板中直接显示提示-->
+          <!--        <view class="spec-section" v-if="specHintText">-->
+          <!--          <text>{{ specHintText }}</text>-->
+          <!--        </view>-->
+
+          <!-- 规格选项列表 -->
+          <view v-for="(spec, specIndex) in specList" :key="spec.id || specIndex" class="attr-list">
+            <text>{{ spec.name }}</text>
+            <view class="item-list">
+              <text
+                v-for="(specItem, specItemIndex) in spec.values"
+                :key="specItem.id"
+                class="tit"
+                :class="{
+                  selected: specItem.selected,
+                  disabled: !checkSpecAvailable(specIndex, specItemIndex),
+                }"
+                @click="handleSelectSpec(specIndex, specItemIndex)"
+              >
+                {{ specItem.value }}
+              </text>
+            </view>
+          </view>
+
+          <!-- 购买数量 -->
+          <view class="quantity-section">
+            <text class="quantity-label">购买数量</text>
+            <view class="quantity-stepper">
+              <view class="minus" :class="{ disabled: quantity <= 1 }" @click="decreaseQuantity">
+                <text class="yticon icon-jianhao"></text>
+              </view>
+              <input
+                class="input"
+                type="number"
+                v-model="quantity"
+                @blur="handleQuantityBlur"
+                @input="handleQuantityInput"
+              />
+              <view
+                class="plus"
+                :class="{ disabled: quantity >= maxQuantity }"
+                @click="increaseQuantity"
+              >
+                <text class="yticon icon-jia"></text>
+              </view>
+            </view>
+          </view>
+
+          <!-- 完成按钮 -->
+          <button class="btn" @click="handleConfirmSpec">完成</button>
+        </view>
+      </view>
+
+      <!-- 优惠券弹窗 -->
+      <view>
+        <uni-popup ref="couponPopupRef" class="coupon-popup" type="bottom">
+          <view class="coupon-container">
+            <view class="coupon-item">
+              <uni-row>
+                <uni-col :span="10">
+                  <view class="coupon-item__left">
+                    <view class="coupon-left-content">
+                      <view>
+                        <text class="coupon-discount">1</text>
+                        折
+                      </view>
+                      <view class="coupon-condition">满1000元可用</view>
+                    </view>
+                  </view>
+                </uni-col>
+                <uni-col :span="14">
+                  <view class="coupon-item__right">
+                    <view class="coupon-right-content">
+                      <view class="coupon-info">
+                        <view>
+                          <uni-tag
+                            text="通用"
+                            type="error"
+                            :inverted="true"
+                            :circle="true"
+                          ></uni-tag>
+                        </view>
+                        <view class="coupon-desc">全场通用</view>
+                      </view>
+                      <view class="coupon-actions">
+                        <text class="coupon-validity">领取2天有效</text>
+                        <view>
+                          <button size="mini" type="warn" @click="handleClaimCoupon">
+                            立即领取
+                          </button>
+                        </view>
+                      </view>
+                    </view>
+                  </view>
+                </uni-col>
+              </uni-row>
+            </view>
+          </view>
+        </uni-popup>
+      </view>
+
+      <!-- 分享组件 -->
+      <share ref="shareRef" :contentHeight="580" :shareList="shareList"></share>
+      <!--  ===========-->
+    </block>
+    <!--  ===========-->
+    <!-- 底部操作栏：骨架期也显示或隐藏都行，建议骨架期隐藏 -->
+    <view class="page-bottom" v-if="!pageLoading">...</view>
+    <!--  ===========-->
   </view>
+  <!--  ===========-->
 </template>
 
 <script setup>
-import { ref, computed, onMounted, watch, nextTick } from "vue";
+import { ref, computed, onMounted, watch, nextTick, shallowRef } from "vue";
 import { onLoad, onReady } from "@dcloudio/uni-app";
-import share from "@/components/share";
 import { getSpuDetail } from "@/api/pms/goods";
 import { addCartItem } from "@/api/oms/cart";
-
+import uniCol from "@/packageC/components/uni-col/uni-col.vue";
+import uniPopup from "@/packageC/components/uni-popup/uni-popup.vue";
+import uniRow from "@/packageC/components/uni-row/uni-row.vue";
+import uniTag from "@/packageC/components/uni-tag/uni-tag.vue";
+import share from "@/packageC/components/share.vue";
 // 响应式数据定义
 const goodsInfo = ref({
   // 商品基本信息
@@ -355,17 +386,61 @@ const selectedSku = ref({}); // 当前选中的SKU
 const selectedSpecValues = ref([]); // 当前选中的规格值列表
 const addCartMode = ref(false); // 是否加入购物车模式
 const quantity = ref(1); // 购买数量
-const maxQuantity = computed(() => selectedSku.value.stock || 99); // 最大购买数量
-
+const maxQuantity = computed(() => {
+  const s = selectedSku.value;
+  if (!s || !s.id) return 1; // ✅ 没选规格，限 1
+  return s.stock || 1;
+}); // 最大购买数量
+// ❌ 删掉 uni.showLoading 全屏遮罩
+// ✅ 用页面内骨架屏：加个 pageLoading ref
+const pageLoading = ref(true); // 页面上放个骨架屏 v-if="pageLoading"
 // 组件引用
 const couponPopupRef = ref(null); // 优惠券弹窗引用
 const shareRef = ref(null); // 分享组件引用
 
-// 计算属性：格式化商品详情
-const formattedSpuDetail = computed(() => {
-  return formatRichText(goodsInfo.value.detail);
-});
+//--------------------------
 
+// ✅ SKU 规格ID预解析缓存：避免每次匹配都 split/sort
+// 结构：{ sku, ids:number[] /*已排序*/, idSet:Set<number> }
+// 预解析一次 skuList 的 specIds（在 loadGoodsDetail 里 skuList 赋值后调）
+let _parsedSkus = [];
+
+/** 解析 specIds 字符串为排序后的数字数组（只做一次） */
+const parseSpecIds = (specIds) =>
+  (specIds || "")
+    .split("_")
+    .map((id) => parseInt(id))
+    .filter((id) => !isNaN(id))
+    .sort((a, b) => a - b);
+
+/** 构建 SKU 缓存：skuList 变化时调一次 */
+const buildSkuCache = () => {
+  _parsedSkus = (skuList.value || []).map((sku) => {
+    const ids = parseSpecIds(sku.specIds);
+    return {
+      sku,
+      ids, // 排序后的ID数组，用于完全匹配
+      //idSet 是给“部分匹配”用的，原来 skuSpecIds.includes(id) 是 O(n)，Set.has 是 O(1)，规格多时更省。
+      idSet: new Set(ids), // Set，用于部分匹配 O(1) 查询
+    };
+  });
+  console.log("📦 SKU缓存已构建，数量:", _parsedSkus.length);
+};
+//--------------------------
+
+// 计算属性：格式化商品详情
+// ✅ 富文本缓存：detail 变了才算，且只在有值时算
+//更彻底：formatRichText 里 4 个正则合并成单次遍历或只在 loadGoodsDetail
+// 成功回调里算一次存 shallowRef，computed 不再跑正则。要的话我给你合并版正则。 //
+const _detailCache = { raw: null, html: "" };
+const formattedSpuDetail = computed(() => {
+  const raw = goodsInfo.value.detail;
+  if (raw === _detailCache.raw) return _detailCache.html; // 命中缓存
+  _detailCache.raw = raw;
+  _detailCache.html = raw ? formatRichText(raw) : "";
+  return _detailCache.html;
+});
+//--------------------------
 // 计算属性：是否已选择所有规格
 const isAllSpecsSelected = computed(() => {
   return selectedSpecValues.value.length === specList.value.length;
@@ -394,11 +469,10 @@ onLoad((options) => {
  * @param {number} goodsId - 商品ID
  */
 const loadGoodsDetail = async (goodsId) => {
+  pageLoading.value = true; // ✅ 开骨架（不锁屏）
   try {
-    uni.showLoading({ title: "加载中..." });
-
     const response = await getSpuDetail(goodsId);
-    console.log("🚀 加载商品详情:", response);
+    // console.log("🚀 加载商品详情:", response);
 
     const {
       goodsInfo: spuInfo,
@@ -412,6 +486,7 @@ const loadGoodsDetail = async (goodsId) => {
     attributeList.value = attrs || [];
     specList.value = specs || [];
     skuList.value = skus || [];
+    buildSkuCache(); // ✅ 数据到手，立刻预解析，后面匹配全读缓存
 
     // 重置数量
     quantity.value = 1;
@@ -430,53 +505,30 @@ const loadGoodsDetail = async (goodsId) => {
       icon: "none",
     });
   } finally {
-    uni.hideLoading();
+    await nextTick();
+    pageLoading.value = false; // ✅ 关骨架，渲染真实内容
   }
 };
 
 /**
  * 从SKU初始化规格选择
+ * 修 Bug：默认选中规格要触发视图
  */
 const initSpecSelectionFromSku = (sku) => {
-  if (!sku || !sku.specIds) return;
-
-  selectedSpecValues.value = [];
-
-  // 解析SKU的规格ID
-  const specIds = sku.specIds.split("_").map((id) => parseInt(id));
-
-  // 查找对应的规格值
-  specList.value.forEach((spec) => {
-    if (spec.values && spec.values.length > 0) {
-      spec.values.forEach((value) => {
-        if (specIds.includes(value.id)) {
-          value.selected = true;
-          selectedSpecValues.value.push(value);
-        } else {
-          value.selected = false;
-        }
-      });
-    }
-  });
+  if (!sku?.specIds) return;
+  const specIds = parseSpecIds(sku.specIds);
+  // ✅ 整体替换 specList，确保小程序端响应
+  specList.value = specList.value.map((spec) => ({
+    ...spec,
+    values: spec.values?.map((v) => ({ ...v, selected: specIds.includes(v.id) })) || [],
+  }));
+  selectedSpecValues.value = specList.value.flatMap((s) => s.values.filter((v) => v.selected));
 };
 
 /**
  * 检查规格是否可用（替代原来的简单true返回）
  */
-const checkSpecAvailable = (specIndex, specValueIndex) => {
-  // 这里可以添加规格可用性检查逻辑
-  // 比如检查库存、是否可售等
-  return true;
-
-  // const spec = specList.value[specIndex];
-  // if (!spec || !spec.values) return false;
-  //
-  // const specValue = spec.values[specValueIndex];
-  // if (!specValue) return false;
-  //
-  // // 使用 checkSpecAvailability 检查是否有库存
-  // return checkSpecAvailability(specValue.id);
-};
+const checkSpecAvailable = () => true; // 保留接口，删掉下面注释掉的死代码
 
 /**
  * 更新选中的SKU
@@ -487,77 +539,39 @@ const checkSpecAvailable = (specIndex, specValueIndex) => {
 const updateSelectedSku = () => {
   console.log("🔄 开始更新选中的SKU");
 
-  // 1. 获取选中的规格ID数组
-  const selectedSpecIds = selectedSpecValues.value
+  // 选中规格ID：排序一次（这份是动态的，每次要算）
+  const selectedSpecIds = (selectedSpecValues.value || [])
     .map((item) => item.id)
     .filter((id) => id != null) // 过滤掉undefined/null
     .map((id) => parseInt(id)) // 确保是数字类型
     .sort((a, b) => a - b); // 升序排序
 
-  console.log("📊 当前选中的规格ID:", selectedSpecIds);
-  console.log("📦 可用SKU列表:", skuList.value);
+  // console.log("📊 当前选中的规格ID:", selectedSpecIds);
+  // console.log("📦 可用SKU列表:", skuList.value);
 
   if (selectedSpecValues.value.length === 0) {
-    console.log("未选择任何规格，跳过SKU匹配");
+    // console.log("未选择任何规格，跳过SKU匹配");
     selectedSku.value = {};
-
-    // 重置数量为1
-    quantity.value = 1;
+    quantity.value = 1; // 重置数量为1
     return;
   }
-  // 3. 查找匹配的SKU
-  let matchedSku = null;
-  // 查找匹配的SKU
-  matchedSku = skuList.value.find((sku) => {
-    if (!sku || !sku.specIds) return false;
-    const skuSpecIds = sku.specIds
-      .split("_")
-      .map((id) => parseInt(id))
-      .filter((id) => !isNaN(id))
-      .sort((a, b) => a - b);
+  //====================================================
+  const len = selectedSpecIds.length;
 
-    // 完全匹配：选中规格 = SKU规格
-    if (selectedSpecIds.length === skuSpecIds.length) {
-      return selectedSpecIds.every((id, index) => id === skuSpecIds[index]);
-    }
-
-    return false;
+  // ✅ 1. 完全匹配：读 _parsedSkus，不再 split/sort
+  let hit = _parsedSkus.find(({ ids }) => {
+    if (ids.length !== len) return false;
+    return ids.every((id, i) => id === selectedSpecIds[i]);
   });
 
-  // 4. 如果没有完全匹配的SKU，尝试部分匹配
-  if (!matchedSku && selectedSpecIds.length > 0) {
-    console.log("🔍 未找到完全匹配的SKU，尝试查找部分匹配...");
-
-    matchedSku = skuList.value.find((sku) => {
-      if (!sku || !sku.specIds) return false;
-
-      const skuSpecIds = sku.specIds
-        .split("_")
-        .map((id) => parseInt(id))
-        .filter((id) => !isNaN(id))
-        .sort((a, b) => a - b);
-
-      // 部分匹配：选中的规格是SKU规格的子集
-      return selectedSpecIds.every((id) => skuSpecIds.includes(id));
-    });
+  // ✅ 2. 部分匹配：选中是SKU的子集，用 Set.has（O(1)）
+  if (!hit) {
+    hit = _parsedSkus.find(({ idSet }) => selectedSpecIds.every((id) => idSet.has(id)));
   }
 
-  selectedSku.value = matchedSku || {};
-
-  if (matchedSku) {
-    console.log("✅ 找到匹配的SKU:", {
-      id: matchedSku.id,
-      specIds: matchedSku.specIds,
-      price: matchedSku.price,
-      stock: matchedSku.stock,
-    });
-  } else {
-    console.warn("⚠️ 未找到匹配的SKU");
-  }
-
-  // 重置数量为1
-  quantity.value = 1;
-
+  selectedSku.value = hit ? hit.sku : {};
+  //====================================================
+  quantity.value = 1; // 重置数量为1
   console.log("📄 最终选中的SKU:", selectedSku.value);
 };
 
@@ -706,31 +720,19 @@ const handleSelectSpec = (specIndex, specValueIndex) => {
   const spec = specList.value[specIndex];
   if (!spec || !spec.values) return;
 
-  //. 修改 handleSelectSpec（推荐，这样即使没货也能点，点完再提示）
-  // 【修改点】暂时注释掉这行，允许选择所有规格
-  // 检查是否可用
-  // if (!checkSpecAvailable(specIndex, specValueIndex)) {
-  //   return;
-  // }
-
   // 更新选中状态
   spec.values.forEach((value, index) => {
     value.selected = index === specValueIndex;
   });
 
-  // 更新选中的规格值
-  selectedSpecValues.value = [];
-  specList.value.forEach((item) => {
-    const selectedValue = item.values?.find((v) => v.selected);
-    if (selectedValue) {
-      selectedSpecValues.value.push(selectedValue);
-    }
-  });
+  // 重建选中数组（用新数组引用，确保 watch 触发）
+  selectedSpecValues.value = specList.value.flatMap(
+    (item) => item.values?.filter((v) => v.selected) || []
+  );
 
-  // 更新选中的SKU
-  updateSelectedSku();
-
-  console.log("当前选择的SKU:", selectedSku.value);
+  // ❌ 删掉这里的 updateSelectedSku()，交给下面的 watch
+  //  updateSelectedSku();
+  // console.log("当前选择的SKU:", selectedSku.value);
 };
 
 /**
@@ -967,13 +969,10 @@ const handleClaimCoupon = () => {
 const stopPrevent = () => {};
 
 // 监听选中的规格值变化
-watch(
-  selectedSpecValues,
-  () => {
-    updateSelectedSku();
-  },
-  { deep: true }
-);
+//watch 改成监听数组长度/引用即可，不用 deep（省性能
+watch(selectedSpecValues, () => {
+  updateSelectedSku();
+});
 </script>
 
 <style lang="scss" scoped>
@@ -993,36 +992,19 @@ watch(
 
 /* 轮播图区域 */
 .carousel {
-  height: 722rpx; /* 固定高度 */
-  position: relative;
-  background-color: #fff; /* 白色背景 */
-  overflow: hidden;
-
+  height: 750rpx; /* ✅ 和 swiper-item 一致，消除重排 */
+  background-color: #f5f5f5; /* ✅ 占位底色，图没回来不空白 */
   swiper {
     width: 100%;
     height: 100%;
   }
-
-  .image-wrapper {
+  .swiper-item {
+    height: 750rpx;
+  }
+  .swiper-img {
     width: 100%;
     height: 100%;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-  }
-
-  .swiper-item {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    height: 750rpx;
-    overflow: hidden;
-
-    image {
-      width: 100%;
-      height: 100%;
-      object-fit: cover; /* 保持图片比例 */
-    }
+    display: block;
   }
 }
 
@@ -1859,6 +1841,58 @@ watch(
         }
       }
     }
+  }
+}
+
+/* ===== 详情页骨架屏 ===== */
+.sk-carousel {
+  height: 750rpx;
+  background: linear-gradient(90deg, #f2f2f2 25%, #e6e6e6 37%, #f2f2f2 63%);
+  background-size: 400% 100%;
+  animation: sk-loading 1.4s ease infinite;
+}
+.sk-section {
+  background: #fff;
+  margin: 20rpx 30rpx;
+  padding: 24rpx;
+  border-radius: 12rpx;
+}
+.sk-title {
+  height: 36rpx;
+  width: 80%;
+  background: #eee;
+  border-radius: 6rpx;
+  margin-bottom: 20rpx;
+}
+.sk-price {
+  height: 44rpx;
+  width: 40%;
+  background: #eee;
+  border-radius: 6rpx;
+  margin-bottom: 20rpx;
+}
+.sk-row {
+  height: 28rpx;
+  width: 100%;
+  background: #f2f2f2;
+  border-radius: 6rpx;
+}
+.sk-line {
+  height: 28rpx;
+  background: #f2f2f2;
+  border-radius: 6rpx;
+  margin-bottom: 16rpx;
+}
+.sk-detail .sk-line:last-child {
+  width: 60%;
+}
+
+@keyframes sk-loading {
+  0% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0 50%;
   }
 }
 </style>
