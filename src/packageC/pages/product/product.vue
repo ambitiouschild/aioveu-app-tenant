@@ -345,10 +345,6 @@
       <share ref="shareRef" :contentHeight="580" :shareList="shareList"></share>
       <!--  ===========-->
     </block>
-    <!--  ===========-->
-    <!-- 底部操作栏：骨架期也显示或隐藏都行，建议骨架期隐藏 -->
-    <view class="page-bottom" v-if="!pageLoading">...</view>
-    <!--  ===========-->
   </view>
   <!--  ===========-->
 </template>
