@@ -164,6 +164,31 @@ const setCateCache = (fid, data) => {
     uni.setStorageSync(CATE_CACHE_PREFIX + fid, { time: Date.now(), data });
   } catch (e) {}
 };
+//-----------------------
+
+// ✅ 商品列表缓存：首屏秒显，后台静默刷新
+const GOODS_CACHE_KEY = "goods_list_cache";
+const GOODS_CACHE_TTL = 3 * 60 * 1000;
+
+const buildGoodsCacheKey = () => {
+  const { categoryId, sortField, sort } = queryParams.value;
+  return `goods_list_cache_${categoryId || 0}_${sortField || "default"}_${sort || ""}`;
+};
+const getGoodsCache = () => {
+  try {
+    const raw = uni.getStorageSync(buildGoodsCacheKey());
+    if (!raw) return null;
+    if (Date.now() - raw.time > GOODS_CACHE_TTL) return null;
+    return raw.data;
+  } catch (e) {
+    return null;
+  }
+};
+const setGoodsCache = (data) => {
+  try {
+    uni.setStorageSync(buildGoodsCacheKey(), { time: Date.now(), data });
+  } catch (e) {}
+};
 
 //-----------------------
 
@@ -188,8 +213,8 @@ onLoad((options) => {
   // 加载分类数据
   // loadCateList(options.fid, options.sid);
   // ✅ 分类和商品并行，不再互相等
-  loadCateList(options.fid); // 分类（筛选面板用，不阻塞）
-  loadData("refresh"); // 商品（首屏关键，立刻发）
+  loadData("refresh"); // 商品优先
+  setTimeout(() => loadCateList(options.fid), 400); // 分类延后，不抢首屏
 });
 
 // 页面滚动事件
@@ -237,15 +262,34 @@ const loadCateList = async (fid) => {
  * @param {string} type - 加载类型: 'add'-加载更多, 'refresh'-刷新
  * @param {boolean} showLoading - 是否显示加载提示
  */
+const skeletonShownAt = ref(0);
 const loadData = async (type = "add", showLoading = false) => {
   // 检查是否有更多数据
   if (type === "add" && loadingType.value === "nomore") {
     return;
   }
 
-  // ✅ 首屏刷新且当前无数据 → 显示骨架屏
-  if (type === "refresh" && goodsList.value.length === 0) {
-    showSkeleton.value = true;
+  if (type === "refresh") {
+    queryParams.value.pageNum = 1;
+    loadingType.value = "more";
+    setSortParams(); // ← 提前
+    queryParams.value.categoryId = cateId.value || undefined; // ← 提前
+
+    // ✅ 有缓存先秒显，不进骨架屏
+    const cached = getGoodsCache();
+    if (cached && cached.length && goodsList.value.length === 0) {
+      goodsList.value = cached;
+      showSkeleton.value = false;
+    } else if (goodsList.value.length === 0) {
+      showSkeleton.value = true;
+      // 显示骨架时记时间
+      skeletonShownAt.value = Date.now();
+    }
+    queryParams.value.pageNum = 1;
+    loadingType.value = "more";
+  } else {
+    queryParams.value.pageNum += 1;
+    loadingType.value = "loading";
   }
 
   // 显示加载状态
@@ -253,28 +297,15 @@ const loadData = async (type = "add", showLoading = false) => {
     uni.showLoading({ title: "正在加载" });
   }
 
-  // 重置或增加页码
-  if (type === "refresh") {
-    queryParams.value.pageNum = 1;
-    loadingType.value = "more";
-    // ❌ 删掉 goodsList.value = []，交给骨架屏顶着，避免闪烁
-  } else {
-    queryParams.value.pageNum += 1;
-    loadingType.value = "loading";
-  }
-
-  // 设置排序参数
-  setSortParams();
-
-  // 设置分类ID
-  queryParams.value.categoryId = cateId.value || undefined;
-
   console.log("开始获取商品分页列表");
 
   try {
+    const t0 = Date.now(); // ← 补这行：记录开始时间
+    console.log("⏱ 请求开始", t0);
     const response = await listSpuPages(queryParams.value);
+    console.log("⏱ 请求结束", Date.now(), "耗时", Date.now() - t0, "ms");
 
-    console.log("获取商品分页列表", response);
+    // console.log("获取商品分页列表", response);
     const { total, list, pages } = response || {};
 
     // 更新分页信息
@@ -283,6 +314,7 @@ const loadData = async (type = "add", showLoading = false) => {
     // 更新商品列表
     if (type === "refresh") {
       goodsList.value = list || [];
+      setGoodsCache(goodsList.value); // ✅ 写缓存
     } else {
       goodsList.value = [...goodsList.value, ...(list || [])];
     }
@@ -303,10 +335,9 @@ const loadData = async (type = "add", showLoading = false) => {
     }
     loadingType.value = "more";
   } finally {
-    showSkeleton.value = false; // ✅ 无论成败都关
-    if (showLoading) {
-      uni.hideLoading();
-    }
+    const elapsed = Date.now() - (skeletonShownAt.value || Date.now());
+    showSkeleton.value = false; // 直接关，你接口4秒不用防闪
+    if (showLoading) uni.hideLoading();
   }
 };
 
@@ -638,115 +669,120 @@ const stopPrevent = () => {};
   background-color: #fff;
 
   /* ❌ 删掉这个，列表项不要 active 缩放 */
-  //  .goods-item {
-  //    display: flex;
-  //    flex-direction: column;
-  //    border-radius: 12rpx;
-  //    overflow: hidden;
-  //    background-color: #fff;
-  //    transition:
-  //      transform 0.3s ease,
-  //      box-shadow 0.3s ease;
-  //
-  //    &:active {
-  //      transform: scale(0.98);
-  //      opacity: 0.9;
-  //    }
-  /* ❌ 删掉这个，图片 hover 放大在小程序列表里必掉帧 */
-  //    /* 直接设置图片样式 */
-  //    .goods-image {
-  //      width: 100%;
-  //      height: 320rpx;
-  //      border-radius: 8rpx;
-  //      overflow: hidden;
-  //      background-color: $bg-color;
-  //      object-fit: cover;
-  //      display: block;
-  //
-  //      &:hover {
-  //        transform: scale(1.05);
-  //      }
-  //    }
-  //
-  //    /* 商品图片容器 */
-  //    .image-wrapper {
-  //      width: 100%;
-  //      height: 320rpx;
-  //      border-radius: 8rpx;
-  //      overflow: hidden;
-  //      background-color: $bg-color;
-  //
-  //      image {
-  //        width: 100%;
-  //        height: 100%;
-  //        object-fit: cover;
-  //        transition: transform 0.3s ease;
-  //      }
-  //
-  //      &:hover image {
-  //        transform: scale(1.05);
-  //      }
-  //    }
-  //
-  //    /* 商品标题 */
-  //    .title {
-  //      font-size: $font-lg;
-  //      color: $font-color-dark;
-  //      line-height: 1.4;
-  //      margin: 20rpx 0 16rpx;
-  //      font-weight: 500;
-  //
-  //      /* 多行文本截断 */
-  //      &.clamp {
-  //        display: -webkit-box;
-  //        -webkit-box-orient: vertical;
-  //        -webkit-line-clamp: 2;
-  //        overflow: hidden;
-  //        text-overflow: ellipsis;
-  //      }
-  //    }
-  //
-  //    /* 价格和销量 */
-  //    .price-box {
-  //      display: flex;
-  //      align-items: center;
-  //      justify-content: space-between;
-  //      margin-top: auto;
-  //      padding: 0 4rpx;
-  //
-  //      .price {
-  //        font-size: $font-lg;
-  //        color: $uni-color-primary;
-  //        font-weight: 600;
-  //
-  //        /* 价格符号 */
-  //        &::before {
-  //          content: "¥";
-  //          font-size: 24rpx;
-  //          margin-right: 2rpx;
-  //        }
-  //      }
-  //
-  //      /* 销量文本 */
-  //      & > text:last-child {
-  //        font-size: 24rpx;
-  //        color: $font-color-light;
-  //      }
-  //    }
-  //  }
-}
+  .goods-item {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
 
-.goods-image {
-  width: 100%;
-  height: 320rpx;
-  border-radius: 8rpx;
-  background-color: #f5f5f5; /* 占位底色 */
-  opacity: 0;
-  transition: opacity 0.3s ease;
-  &.loaded {
-    opacity: 1;
+    min-width: 0; /* ✅ 关键：允许收缩，long文本才会折行 */
+    box-sizing: border-box;
+
+    border-radius: 12rpx;
+    overflow: hidden;
+    background-color: #fff;
+
+    // ❌ 删掉 transition + :active scale
+    // ✅ 只留轻量的背景反馈，不触发重绘
+    &:active {
+      background-color: #f9f9f9;
+    }
+
+    /* 直接设置图片样式 */
+    //.goods-image {
+    //  width: 100%;
+    //  height: 320rpx;
+    //  border-radius: 8rpx;
+    //  overflow: hidden;
+    //  background-color: $bg-color;
+    //  object-fit: cover;
+    //  display: block;
+    //
+    //  &:hover {
+    //    transform: scale(1.05);
+    //  }
+    //}
+    .goods-image {
+      width: 100%;
+      height: 320rpx;
+      border-radius: 8rpx;
+      background-color: #f5f5f5; /* 占位底色 */
+      opacity: 0;
+      transition: opacity 0.3s ease;
+      &.loaded {
+        opacity: 1;
+      }
+    }
+
+    /* 商品图片容器 */
+    .image-wrapper {
+      width: 100%;
+      height: 320rpx;
+      border-radius: 8rpx;
+      overflow: hidden;
+      background-color: $bg-color;
+
+      image {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        transition: transform 0.3s ease;
+      }
+
+      &:hover image {
+        transform: scale(1.05);
+      }
+    }
+
+    /* 商品标题 */
+    .title {
+      font-size: $font-lg;
+      color: $font-color-dark;
+      line-height: 1.4;
+      margin: 20rpx 0 16rpx;
+      font-weight: 500;
+      word-break: break-word; /* ✅ 长单词/无空格串可断行 */
+      overflow-wrap: break-word; /* ✅ 兼容写法 */
+
+      /* 多行文本截断 */
+      &.clamp {
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+    }
+
+    /* 价格和销量 */
+    .price-box {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: auto;
+      padding: 0 4rpx;
+
+      .price {
+        font-size: $font-lg;
+        color: $uni-color-primary;
+        font-weight: 600;
+
+        /* 价格符号 */
+        &::before {
+          content: "¥";
+          font-size: 24rpx;
+          margin-right: 2rpx;
+        }
+      }
+
+      /* 销量文本 */
+      & > text:last-child {
+        font-size: 24rpx;
+        color: $font-color-light;
+      }
+    }
   }
 }
+
 /* 加载更多组件 */
 :deep(.uni-load-more) {
   padding: 30rpx 0;
@@ -758,6 +794,7 @@ const stopPrevent = () => {};
   .sk-img {
     width: 100%;
     height: 320rpx;
+    flex-shrink: 0; // ← 加，防止被压
     border-radius: 8rpx;
     background: linear-gradient(90deg, #f2f2f2 25%, #e6e6e6 37%, #f2f2f2 63%);
     background-size: 400% 100%;
