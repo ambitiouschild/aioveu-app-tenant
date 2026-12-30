@@ -28,19 +28,39 @@
       <text class="cate-item yticon icon-fenlei1" @click="toggleCateMask('show')"></text>
     </view>
 
+    <!-- ✅ 骨架屏：首屏加载中且无数据时显示 -->
+    <view v-if="showSkeleton" class="goods-list skeleton-list">
+      <view v-for="n in 6" :key="n" class="goods-item skeleton-item">
+        <view class="sk-img"></view>
+        <view class="sk-title"></view>
+        <view class="sk-price">
+          <view class="sk-price-num"></view>
+          <view class="sk-sales"></view>
+        </view>
+      </view>
+    </view>
+
+    <!-- 真实商品列表（原有，加 v-if 互斥） -->
     <!-- 商品列表 -->
-    <view class="goods-list">
+    <view v-if="!showSkeleton" class="goods-list">
       <view
         v-for="(item, index) in goodsList"
         :key="item.id || index"
         class="goods-item"
         @click="navToDetailPage(item)"
       >
-        <image :src="item.picUrl" mode="aspectFill" lazy-load class="goods-image"></image>
-<!--        <view class="image-wrapper">-->
-<!--          &lt;!&ndash;          H5 端对 <image>标签的渲染与小程序端不同。在小程序里 <image>是原生组件，但在 H5 里它会被转换为 <img>标签，可能样式不兼容。使用条件编译（推荐）&ndash;&gt;-->
-<!--          <image :src="item.picUrl" mode="aspectFill" lazy-load></image>-->
-<!--        </view>-->
+        <image
+          :src="item.picUrl"
+          mode="aspectFill"
+          lazy-load
+          class="goods-image"
+          :class="{ loaded: item._imgLoaded }"
+          @load="item._imgLoaded = true"
+        ></image>
+        <!--        <view class="image-wrapper">-->
+        <!--          &lt;!&ndash;          H5 端对 <image>标签的渲染与小程序端不同。在小程序里 <image>是原生组件，但在 H5 里它会被转换为 <img>标签，可能样式不兼容。使用条件编译（推荐）&ndash;&gt;-->
+        <!--          <image :src="item.picUrl" mode="aspectFill" lazy-load></image>-->
+        <!--        </view>-->
         <text class="title clamp">{{ item.name }}</text>
         <view class="price-box">
           <text class="price">{{ formatPrice(item.price) }}</text>
@@ -90,7 +110,7 @@ import { onLoad, onPageScroll, onPullDownRefresh, onReachBottom } from "@dcloudi
 // import uniLoadMore from '@/components/uni-load-more/uni-load-more.vue';
 import { getCategoryList } from "@/api/pms/category";
 import { listSpuPages } from "@/api/pms/goods";
-
+import uniLoadMore from "@/packageC/components/uni-load-more/uni-load-more.vue";
 // 响应式数据定义
 const cateMaskState = ref(0); // 分类面板状态: 0-隐藏, 1-显示, 2-过渡中
 const headerPosition = ref("fixed"); // 导航栏定位
@@ -101,11 +121,11 @@ const cateId = ref(0); // 当前选中的分类ID
 const priceOrder = ref(0); // 价格排序: 0-默认, 1-升序, 2-降序
 const cateList = ref([]); // 分类列表数据
 const goodsList = ref([]); // 商品列表数据
-
+const showSkeleton = ref(false); // ✅ 骨架屏开关
 // 查询参数
 const queryParams = ref({
   pageNum: 1, // 当前页码
-  pageSize: 10, // 每页数量
+  pageSize: 20, // 每页数量  // ← 10 改 20，减少翻页请求
   categoryId: undefined, // 分类ID
   sort: "desc", // 排序方式
   sortField: null, // 排序字段
@@ -121,6 +141,31 @@ const pagination = ref({
 const formatPrice = (price) => {
   return price ? (price / 100).toFixed(2) : "0.00";
 };
+
+//分类接口本地缓存
+// ✅ 分类缓存：按 fid 存，5 分钟有效
+const CATE_CACHE_PREFIX = "cate_list_";
+const CATE_CACHE_TTL = 5 * 60 * 1000;
+
+const getCateCache = (fid) => {
+  try {
+    const raw = uni.getStorageSync(CATE_CACHE_PREFIX + fid);
+    if (!raw) return null;
+    const { time, data } = raw;
+    if (Date.now() - time > CATE_CACHE_TTL) return null;
+    return data;
+  } catch (e) {
+    return null;
+  }
+};
+
+const setCateCache = (fid, data) => {
+  try {
+    uni.setStorageSync(CATE_CACHE_PREFIX + fid, { time: Date.now(), data });
+  } catch (e) {}
+};
+
+//-----------------------
 
 // 页面加载
 onLoad((options) => {
@@ -141,7 +186,10 @@ onLoad((options) => {
   }
 
   // 加载分类数据
-  loadCateList(options.fid, options.sid);
+  // loadCateList(options.fid, options.sid);
+  // ✅ 分类和商品并行，不再互相等
+  loadCateList(options.fid); // 分类（筛选面板用，不阻塞）
+  loadData("refresh"); // 商品（首屏关键，立刻发）
 });
 
 // 页面滚动事件
@@ -166,20 +214,21 @@ onReachBottom(async () => {
  * @param {number} fid - 一级分类ID
  * @param {number} sid - 二级分类ID
  */
-const loadCateList = async (fid, sid) => {
+const loadCateList = async (fid) => {
+  // ✅ 命中缓存直接用，不请求
+  const cached = getCateCache(fid);
+  if (cached && cached.length) {
+    cateList.value = cached;
+    return;
+  }
+
   try {
     const response = await getCategoryList(fid);
-
-    console.log("加载分类数据", response);
+    // console.log("加载分类数据", response);
     cateList.value = response || [];
-    // 加载商品数据
-    await loadData("refresh");
+    setCateCache(fid, cateList.value); // ✅ 写入缓存
   } catch (error) {
     console.error("加载分类失败:", error);
-    uni.showToast({
-      title: "加载分类失败",
-      icon: "none",
-    });
   }
 };
 
@@ -194,6 +243,11 @@ const loadData = async (type = "add", showLoading = false) => {
     return;
   }
 
+  // ✅ 首屏刷新且当前无数据 → 显示骨架屏
+  if (type === "refresh" && goodsList.value.length === 0) {
+    showSkeleton.value = true;
+  }
+
   // 显示加载状态
   if (showLoading) {
     uni.showLoading({ title: "正在加载" });
@@ -202,8 +256,8 @@ const loadData = async (type = "add", showLoading = false) => {
   // 重置或增加页码
   if (type === "refresh") {
     queryParams.value.pageNum = 1;
-    goodsList.value = [];
     loadingType.value = "more";
+    // ❌ 删掉 goodsList.value = []，交给骨架屏顶着，避免闪烁
   } else {
     queryParams.value.pageNum += 1;
     loadingType.value = "loading";
@@ -234,7 +288,9 @@ const loadData = async (type = "add", showLoading = false) => {
     }
 
     // 更新加载状态
-    loadingType.value = goodsList.value.length >= total ? "nomore" : "more";
+    // loadingType.value = goodsList.value.length >= total ? "nomore" : "more";
+    // 用当前页码和总页数判断，更准
+    loadingType.value = queryParams.value.pageNum >= pages ? "nomore" : "more";
   } catch (error) {
     console.error("加载商品失败:", error);
     uni.showToast({
@@ -247,6 +303,7 @@ const loadData = async (type = "add", showLoading = false) => {
     }
     loadingType.value = "more";
   } finally {
+    showSkeleton.value = false; // ✅ 无论成败都关
     if (showLoading) {
       uni.hideLoading();
     }
@@ -580,106 +637,163 @@ const stopPrevent = () => {};
   padding: 20rpx 30rpx;
   background-color: #fff;
 
-  .goods-item {
-    display: flex;
-    flex-direction: column;
-    border-radius: 12rpx;
-    overflow: hidden;
-    background-color: #fff;
-    transition:
-      transform 0.3s ease,
-      box-shadow 0.3s ease;
-
-    &:active {
-      transform: scale(0.98);
-      opacity: 0.9;
-    }
-
-    /* 直接设置图片样式 */
-    .goods-image {
-      width: 100%;
-      height: 320rpx;
-      border-radius: 8rpx;
-      overflow: hidden;
-      background-color: $bg-color;
-      object-fit: cover;
-      display: block;
-
-      &:hover {
-        transform: scale(1.05);
-      }
-    }
-
-    /* 商品图片容器 */
-    .image-wrapper {
-      width: 100%;
-      height: 320rpx;
-      border-radius: 8rpx;
-      overflow: hidden;
-      background-color: $bg-color;
-
-      image {
-        width: 100%;
-        height: 100%;
-        object-fit: cover;
-        transition: transform 0.3s ease;
-      }
-
-      &:hover image {
-        transform: scale(1.05);
-      }
-    }
-
-    /* 商品标题 */
-    .title {
-      font-size: $font-lg;
-      color: $font-color-dark;
-      line-height: 1.4;
-      margin: 20rpx 0 16rpx;
-      font-weight: 500;
-
-      /* 多行文本截断 */
-      &.clamp {
-        display: -webkit-box;
-        -webkit-box-orient: vertical;
-        -webkit-line-clamp: 2;
-        overflow: hidden;
-        text-overflow: ellipsis;
-      }
-    }
-
-    /* 价格和销量 */
-    .price-box {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      margin-top: auto;
-      padding: 0 4rpx;
-
-      .price {
-        font-size: $font-lg;
-        color: $uni-color-primary;
-        font-weight: 600;
-
-        /* 价格符号 */
-        &::before {
-          content: "¥";
-          font-size: 24rpx;
-          margin-right: 2rpx;
-        }
-      }
-
-      /* 销量文本 */
-      & > text:last-child {
-        font-size: 24rpx;
-        color: $font-color-light;
-      }
-    }
-  }
+  /* ❌ 删掉这个，列表项不要 active 缩放 */
+  //  .goods-item {
+  //    display: flex;
+  //    flex-direction: column;
+  //    border-radius: 12rpx;
+  //    overflow: hidden;
+  //    background-color: #fff;
+  //    transition:
+  //      transform 0.3s ease,
+  //      box-shadow 0.3s ease;
+  //
+  //    &:active {
+  //      transform: scale(0.98);
+  //      opacity: 0.9;
+  //    }
+  /* ❌ 删掉这个，图片 hover 放大在小程序列表里必掉帧 */
+  //    /* 直接设置图片样式 */
+  //    .goods-image {
+  //      width: 100%;
+  //      height: 320rpx;
+  //      border-radius: 8rpx;
+  //      overflow: hidden;
+  //      background-color: $bg-color;
+  //      object-fit: cover;
+  //      display: block;
+  //
+  //      &:hover {
+  //        transform: scale(1.05);
+  //      }
+  //    }
+  //
+  //    /* 商品图片容器 */
+  //    .image-wrapper {
+  //      width: 100%;
+  //      height: 320rpx;
+  //      border-radius: 8rpx;
+  //      overflow: hidden;
+  //      background-color: $bg-color;
+  //
+  //      image {
+  //        width: 100%;
+  //        height: 100%;
+  //        object-fit: cover;
+  //        transition: transform 0.3s ease;
+  //      }
+  //
+  //      &:hover image {
+  //        transform: scale(1.05);
+  //      }
+  //    }
+  //
+  //    /* 商品标题 */
+  //    .title {
+  //      font-size: $font-lg;
+  //      color: $font-color-dark;
+  //      line-height: 1.4;
+  //      margin: 20rpx 0 16rpx;
+  //      font-weight: 500;
+  //
+  //      /* 多行文本截断 */
+  //      &.clamp {
+  //        display: -webkit-box;
+  //        -webkit-box-orient: vertical;
+  //        -webkit-line-clamp: 2;
+  //        overflow: hidden;
+  //        text-overflow: ellipsis;
+  //      }
+  //    }
+  //
+  //    /* 价格和销量 */
+  //    .price-box {
+  //      display: flex;
+  //      align-items: center;
+  //      justify-content: space-between;
+  //      margin-top: auto;
+  //      padding: 0 4rpx;
+  //
+  //      .price {
+  //        font-size: $font-lg;
+  //        color: $uni-color-primary;
+  //        font-weight: 600;
+  //
+  //        /* 价格符号 */
+  //        &::before {
+  //          content: "¥";
+  //          font-size: 24rpx;
+  //          margin-right: 2rpx;
+  //        }
+  //      }
+  //
+  //      /* 销量文本 */
+  //      & > text:last-child {
+  //        font-size: 24rpx;
+  //        color: $font-color-light;
+  //      }
+  //    }
+  //  }
 }
 
+.goods-image {
+  width: 100%;
+  height: 320rpx;
+  border-radius: 8rpx;
+  background-color: #f5f5f5; /* 占位底色 */
+  opacity: 0;
+  transition: opacity 0.3s ease;
+  &.loaded {
+    opacity: 1;
+  }
+}
 /* 加载更多组件 */
 :deep(.uni-load-more) {
   padding: 30rpx 0;
+}
+
+/* ===== 商品列表骨架屏 ===== */
+.skeleton-list .skeleton-item {
+  background: #fff;
+  .sk-img {
+    width: 100%;
+    height: 320rpx;
+    border-radius: 8rpx;
+    background: linear-gradient(90deg, #f2f2f2 25%, #e6e6e6 37%, #f2f2f2 63%);
+    background-size: 400% 100%;
+    animation: sk-loading 1.4s ease infinite;
+  }
+  .sk-title {
+    height: 28rpx;
+    width: 90%;
+    margin: 20rpx 0 16rpx;
+    border-radius: 4rpx;
+    background: #eee;
+  }
+  .sk-price {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    .sk-price-num {
+      width: 100rpx;
+      height: 28rpx;
+      background: #eee;
+      border-radius: 4rpx;
+    }
+    .sk-sales {
+      width: 80rpx;
+      height: 24rpx;
+      background: #eee;
+      border-radius: 4rpx;
+    }
+  }
+}
+@keyframes sk-loading {
+  0% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0 50%;
+  }
 }
 </style>
