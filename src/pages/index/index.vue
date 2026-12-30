@@ -277,7 +277,7 @@ import { listSeckillingSpusWithActivity } from "@/api/sms/seckill";
 import { formatMoney } from "@/utils/format";
 import SmsHomeAdvertAPI, { SmsHomeAdvertPageVO } from "@/api/sms/sms-home-advert";
 import SmsHomeCategoryAPI, { SmsHomeCategoryPageVO } from "@/api/sms/sms-home-category";
-
+import { onHide, onUnload } from "@dcloudio/uni-app";
 // 响应式数据
 //在 Vue 3 中，当你用 ref()或 reactive()包装数据时，Vue 会创建一个 Proxy 代理对象 来跟踪数据变化。
 // console.log("获取广告列表carouselList：{}",that.carouselList);
@@ -297,6 +297,27 @@ let timer = null;
 const hasSeckill = computed(() => goodsList.value && goodsList.value.length > 0);
 
 const defaultCateIcon = "https://cdn.aioveu.com/aioveu/aioveu-server/avatar/avatar.png";
+
+//-----------------加个首页缓存，第二次进秒开
+const HOME_CACHE_KEY = "home_page_cache";
+const HOME_CACHE_TTL = 5 * 60 * 1000;
+
+const getHomeCache = () => {
+  try {
+    const raw = uni.getStorageSync(HOME_CACHE_KEY);
+    if (!raw) return null;
+    if (Date.now() - raw.time > HOME_CACHE_TTL) return null;
+    return raw.data;
+  } catch (e) {
+    return null;
+  }
+};
+const setHomeCache = (data) => {
+  try {
+    uni.setStorageSync(HOME_CACHE_KEY, { time: Date.now(), data });
+  } catch (e) {}
+};
+//-----------------
 
 // 默认分类数据
 const defaultCarouselList = ref([
@@ -336,22 +357,20 @@ const defaultAdvert = ref([
   },
 ]);
 
+// 页面隐藏/卸载都清定时器
+onHide(() => clearInterval(timer));
+onUnload(() => clearInterval(timer));
+onUnmounted(() => clearInterval(timer));
+
 // 生命周期
 // 页面显示时触发
 onMounted(() => {
-  console.log("首页页面加载");
-
-  const accountInfo = wx.getAccountInfoSync();
-  console.log("当前小程序AppID:", accountInfo.miniProgram.appId);
-  console.log("当前小程序名称:", accountInfo.miniProgram.envVersion);
-
-  // 弹窗显示
-  // wx.showModal({
-  //   title: "当前AppID",
-  //   content: accountInfo.miniProgram.appId,
-  //   showCancel: false,
-  // });
-
+  // #ifdef MP-WEIXIN
+  try {
+    const accountInfo = wx.getAccountInfoSync();
+    console.log("小程序AppID:", accountInfo.miniProgram.appId);
+  } catch (e) {}
+  // #endif
   loadData();
 });
 
@@ -528,27 +547,32 @@ const buildQueryString = (params = {}) => {
 };
 
 // 数据加载
+// loadData 开头先灌缓存
 const loadData = async (isRefresh = false) => {
+  const cached = getHomeCache();
+  console.log("loadData 开头先灌缓存---");
+  if (cached && !isRefresh) {
+    carouselList.value = cached.carouselList || [];
+    categories.value = cached.categories || [];
+    adverts.value = cached.adverts || [];
+    goodsList.value = cached.goodsList || [];
+    swiperLength.value = carouselList.value.length;
+  }
   try {
-    loading.value = true;
-
-    await Promise.all([
-      loadCarouselData(),
-      loadCategoriesData(),
-      loadAdvertsData(),
-      loadGoodsData(),
-    ]);
+    await Promise.all([loadCarouselData(), loadCategoriesData(), loadAdvertsData()]);
+    loadGoodsData();
+    // 快的三个回来就写缓存（秒杀单独，不进首屏缓存避免等）
+    setHomeCache({
+      carouselList: carouselList.value,
+      categories: categories.value,
+      adverts: adverts.value,
+      goodsList: goodsList.value,
+    });
   } catch (error) {
     console.error("加载首页数据失败:", error);
-    uni.showToast({
-      title: "加载失败",
-      icon: "none",
-    });
   } finally {
     loading.value = false;
-    if (isRefresh) {
-      uni.stopPullDownRefresh();
-    }
+    if (isRefresh) uni.stopPullDownRefresh();
   }
 };
 
@@ -631,22 +655,24 @@ const loadGoodsData = async () => {
   }
 };
 
+// startCountdown 里防重复：already running 就别重开
 const startCountdown = (endTime) => {
   clearInterval(timer);
   if (!endTime) return;
   const target = new Date(String(endTime).replace(/-/g, "/")).getTime();
-  if (!target || isNaN(target)) return; // ← 防非法时间
+  if (!target || isNaN(target)) return;
   const tick = () => {
     const diff = target - Date.now();
     if (diff <= 0) {
       clearInterval(timer);
-      loadGoodsData(); // 场次结束，重新拉（换下一场）
+      loadGoodsData();
       return;
     }
-    const h = String(Math.floor(diff / 3600000)).padStart(2, "0");
-    const m = String(Math.floor((diff % 3600000) / 60000)).padStart(2, "0");
-    const s = String(Math.floor((diff % 60000) / 1000)).padStart(2, "0");
-    remainTime.value = { h, m, s };
+    remainTime.value = {
+      h: String(Math.floor(diff / 3600000)).padStart(2, "0"),
+      m: String(Math.floor((diff % 3600000) / 60000)).padStart(2, "0"),
+      s: String(Math.floor((diff % 60000) / 1000)).padStart(2, "0"),
+    };
   };
   tick();
   timer = setInterval(tick, 1000);
@@ -759,6 +785,7 @@ page {
     width: 100%;
     height: 100%;
     border-radius: 10upx;
+    background: #f5f5f5;
   }
 }
 
@@ -1025,7 +1052,7 @@ page {
   width: 100%;
   height: 210upx;
   padding: 10upx 0;
-  background: #fff;
+  background: #f5f5f5;
 
   image {
     width: 100%;
