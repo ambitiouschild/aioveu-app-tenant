@@ -2,7 +2,7 @@
   <view class="privacy-container">
     <view class="privacy-header">
       <text class="header-title">隐私政策</text>
-      <text class="header-date">更新日期：2024年3月15日</text>
+      <text class="header-date">更新日期：2026年12月31日</text>
     </view>
 
     <view class="privacy-content">

@@ -21,8 +21,9 @@
           open-type="getPhoneNumber"
           @getphonenumber="onWechatLogin"
         >
-          <text class="yticon icon-iconfontweixin btn-icon"></text>
-          微信一键登录
+          <text class="yticon icon-shouji btn-icon"></text>
+          <!--          <text class="yticon icon-iconfontweixin btn-icon"></text>-->
+          手机号快捷登录
         </button>
         <text v-if="!agreed" class="agree-tip">请先勾选下方协议</text>
 
@@ -40,9 +41,9 @@
         </view>
         <text class="agree-text">
           我已阅读并同意
-          <text class="link" @click.stop="openDoc('user')">《用户协议》</text>
+          <text class="link" @click.stop="openAgreements">《用户协议》</text>
           和
-          <text class="link" @click.stop="openDoc('privacy')">《隐私政策》</text>
+          <text class="link" @click.stop="openPrivacy">《隐私政策》</text>
         </text>
       </view>
     </view>
@@ -98,7 +99,7 @@ const onWechatLogin = async (e: any) => {
   const phoneCode = d.code;
   console.log("%c[手机号授权] phoneCode:", "color:#fa436a", phoneCode); // ← 手机号code
 
-  uni.showLoading({ title: "微信授权登录中" });
+  uni.showLoading({ title: "手机号授权登录中" });
   wechatLoading.value = true;
 
   try {
@@ -131,9 +132,14 @@ const onPhoneLogin = () => {
   emit("phoneLogin");
 };
 
-const openDoc = (type: any) => {
+const openAgreements = () => {
   // 跳转到协议页，自行替换路由
-  uni.navigateTo({ url: `/packageA/pages/doc/doc?type=${type}` });
+  uni.navigateTo({ url: `/packageA/pages/mine/settings/agreements/index` });
+};
+
+const openPrivacy = () => {
+  // 跳转到协议页，自行替换路由
+  uni.navigateTo({ url: `/packageA/pages/mine/settings/privacy/index` });
 };
 </script>
 
@@ -205,6 +211,7 @@ const openDoc = (type: any) => {
   height: 88upx;
   line-height: 88upx;
   background: #07c160;
+  //background: #3b8dff; // 从微信绿换成品牌蓝，彻底避开“像官方”
   color: #fff;
   font-size: 30upx;
   border-radius: 44upx;

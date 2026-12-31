@@ -2,7 +2,7 @@
   <view class="agreement-container">
     <view class="agreement-header">
       <text class="header-title">用户协议</text>
-      <text class="header-date">更新日期：2025年9月9日</text>
+      <text class="header-date">更新日期：2026年12月31日</text>
     </view>
 
     <view class="agreement-content">
