@@ -22,7 +22,8 @@
       :scroll-top="tabScrollTop"
     >
       <!-- ✅ 骨架屏：尺寸未计算完时显示占位，避免首屏抖动 -->
-      <view v-if="!sizeCalcState" class="skeleton-wrap">
+      <!-- 骨架屏：只在「没数据」时显示 -->
+      <view v-if="flist.length === 0" class="skeleton-wrap">
         <view v-for="n in 4" :key="n" class="skeleton-block">
           <view class="skeleton-title"></view>
           <view class="skeleton-grid">
@@ -35,6 +36,7 @@
       </view>
 
       <!-- ✅ 真实内容：计算完成后才渲染，保证 top 值准确 -->
+      <!-- 真实内容：有数据就渲染，不再等 sizeCalcState -->
       <view v-else v-for="item in safeSlist" :key="item.id" class="s-list" :id="'main-' + item.id">
         <text class="s-item">{{ item.name }}</text>
         <view class="t-list">
@@ -1134,7 +1136,7 @@ onShow(async () => {
   if (flist.value.length > 0) {
     await nextTick();
     if (!sizeCalcState.value && slist.value.length > 0) {
-      await calculateSizes();
+       calculateSizes();
     }
   }
 
