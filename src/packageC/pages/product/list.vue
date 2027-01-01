@@ -186,7 +186,9 @@ const getGoodsCache = () => {
 };
 const setGoodsCache = (data) => {
   try {
-    uni.setStorageSync(buildGoodsCacheKey(), { time: Date.now(), data });
+    //setGoodsCache 存之前剥掉 _imgLoaded
+    const pure = (data || []).map(({ _imgLoaded, ...rest }) => rest);
+    uni.setStorageSync(buildGoodsCacheKey(), { time: Date.now(), pure });
   } catch (e) {}
 };
 
@@ -278,7 +280,7 @@ const loadData = async (type = "add", showLoading = false) => {
     // ✅ 有缓存先秒显，不进骨架屏
     const cached = getGoodsCache();
     if (cached && cached.length && goodsList.value.length === 0) {
-      goodsList.value = cached;
+      goodsList.value = cached.map((item) => ({ ...item, _imgLoaded: true })); // ← 补标记
       showSkeleton.value = false;
     } else if (goodsList.value.length === 0) {
       showSkeleton.value = true;
@@ -740,6 +742,9 @@ const stopPrevent = () => {};
       line-height: 1.4;
       margin: 20rpx 0 16rpx;
       font-weight: 500;
+      width: 100%; /* ✅ 加：明确宽度约束 */
+      box-sizing: border-box;
+
       word-break: break-word; /* ✅ 长单词/无空格串可断行 */
       overflow-wrap: break-word; /* ✅ 兼容写法 */
 
@@ -749,7 +754,8 @@ const stopPrevent = () => {};
         -webkit-box-orient: vertical;
         -webkit-line-clamp: 2;
         overflow: hidden;
-        text-overflow: ellipsis;
+        word-break: break-all; /* ✅ 改：强制长英文/型号串断行 */
+        /* ❌ 删掉 text-overflow: ellipsis，-webkit-line-clamp 自带省略号，多了反而在小程序里冲突 */
       }
     }
 
