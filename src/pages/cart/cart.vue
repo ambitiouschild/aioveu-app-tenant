@@ -196,14 +196,12 @@ onLoad(() => {
 
 onShow(() => {
   console.log("========>> 购物车页面显示");
-  // 页面显示时加载购物车数据
   loadData();
 });
 
 onHide(() => {
   console.log("========>> 购物车页面隐藏");
 });
-
 
 // ==========================================
 // 计算属性
@@ -285,7 +283,7 @@ const loadData = async () => {
 
   try {
     console.log("开始加载购物车数据...");
-    uni.showLoading({ title: "加载中..." });
+    // ❌ 删掉 uni.showLoading，别用全屏遮罩
 
     // 调用API获取购物车列表
     const response = await getCart();
@@ -325,7 +323,6 @@ const loadData = async () => {
     empty.value = true;
     cartItemList.value = [];
   } finally {
-    uni.hideLoading();
   }
 };
 
@@ -365,36 +362,19 @@ const handleChangeCount = async (data, skuId) => {
   }
 
   const newCount = data.number;
-  console.log("修改商品数量:", { skuId, newCount });
-
   // 1. 先更新本地显示，提升用户体验
   const index = cartItemList.value.findIndex((item) => item.skuId === skuId);
-  if (index !== -1) {
-    cartItemList.value[index].count = newCount; // ✅ 关键：立即更新本地数据
-  }
+  if (index === -1) return;
+
+  const oldCount = cartItemList.value[index].count; // 存旧值，失败回滚
+  cartItemList.value[index].count = newCount; // ✅ 本地立即改（无弹窗）
 
   try {
-    uni.showLoading({ title: "更新中..." });
-
-    const cartItem = {
-      skuId: skuId,
-      count: data.number,
-    };
-
-    console.log("修改商品数量:", cartItem);
-
-    // 调用API更新购物车
-    await updateCartItem(skuId, cartItem);
-
-    // 刷新数据 重新加载数据确保一致性
-    await loadData();
-
-    uni.showToast({
-      title: "更新成功",
-      icon: "success",
-    });
+    await updateCartItem(skuId, { skuId, count: newCount });
+    // ✅ 不 showLoading、不 loadData、不 toast，静默完成
   } catch (error) {
     console.error("修改数量失败:", error);
+    cartItemList.value[index].count = oldCount; // 失败回滚
     uni.showToast({
       title: "修改数量失败",
       icon: "none",
@@ -408,6 +388,7 @@ const handleChangeCount = async (data, skuId) => {
  * 选中/取消选中单个商品
  * @param {number} index - 商品索引
  * @param {number} skuId - 商品SKU ID
+ * 勾选、改数量都改成"本地改 + 后台同步 + 失败回滚"，不再转圈。
  */
 const handleCheckItem = async (index, skuId) => {
   if (index < 0 || index >= cartItemList.value.length) {
@@ -415,23 +396,18 @@ const handleCheckItem = async (index, skuId) => {
     return;
   }
 
+  const newChecked = !cartItemList.value[index].checked;
+  console.log("修改商品选中状态:", { skuId, checked: newChecked });
+  cartItemList.value[index].checked = newChecked; // ✅ 本地先改
+  calculateTotalPrice();
+  updateAllCheckedState();
+
   try {
-    // 切换选中状态
-    const newCheckedState = !cartItemList.value[index].checked;
-    console.log("修改商品选中状态:", { skuId, checked: newCheckedState });
-
-    // 切换选中状态
-    const params = {
-      checked: !cartItemList.value[index].checked,
-    };
-
     // 调用API更新选中状态
-    await updateCartItem(skuId, params);
-
-    // 刷新数据
-    await loadData();
+    await updateCartItem(skuId, { checked: newChecked });
+    // ❌ 删掉 await loadData()，别全量刷新
   } catch (error) {
-    console.error("修改选中状态失败:", error);
+    cartItemList.value[index].checked = !newChecked; // 失败回滚
     uni.showToast({
       title: "操作失败",
       icon: "none",
