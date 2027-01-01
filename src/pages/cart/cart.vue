@@ -359,6 +359,11 @@ const onImageError = (key, index) => {
  * 跳转到商品详情页
  * @param {Object} item - 购物车商品项
  */
+/**
+ * 跳转到商品详情页
+ * 详情页按 spuId 查商品，所以优先用 spuId；
+ * 后端暂未返回 spuId 时，退回用 skuId（需后端配合，否则可能查错）
+ */
 const navToDetailPage = (item) => {
   // 购物车项用 spuId 跳详情（商品本体），没有就用 id
   const spuId = item.spuId || item.productId || item.id;
@@ -368,6 +373,8 @@ const navToDetailPage = (item) => {
   }
   uni.navigateTo({
     url: `/packageC/pages/product/product?id=${spuId}`,
+    // 有 spuId 用 spuId；没有就用 skuId，并加个标记告诉详情页这是 sku
+    // url: `/packageC/pages/product/product?id=${item.spuId || item.skuId}${item.spuId ? "" : "&fromSku=1"}`,
     fail: (err) => {
       console.error("跳转详情失败:", err);
       uni.showToast({ title: "跳转失败", icon: "none" });
