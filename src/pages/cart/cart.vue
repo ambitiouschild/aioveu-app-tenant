@@ -46,21 +46,25 @@
                 lazy-load
                 @load="onImageLoad('cartItemList', index)"
                 @error="onImageError('cartItemList', index)"
+                @click="navToDetailPage(item)"
               ></image>
               <!-- 选择框：控制商品是否选中 -->
+              <!-- 选择框：阻止冒泡，避免点复选框也跳详情 -->
               <view
                 class="yticon icon-xuanzhong2 checkbox"
                 :class="{ checked: item.checked }"
-                @click="handleCheckItem(index, item.skuId)"
+                @click.stop="handleCheckItem(index, item.skuId)"
               ></view>
             </view>
 
             <!-- 商品信息区域 -->
             <view class="item-right">
               <!-- 标题：两行截断 -->
-              <text class="title">{{ item.spuName }}</text>
+              <text class="title" @click="navToDetailPage(item)">{{ item.spuName }}</text>
               <!-- 规格：单独一行小灰字 -->
-              <text class="attr" v-if="item.skuName">{{ item.skuName }}</text>
+              <text class="attr" v-if="item.skuName" @click="navToDetailPage(item)">
+                {{ item.skuName }}
+              </text>
               <!-- 价格 -->
               <text class="price">¥{{ formatMoney(item.price) }}</text>
               <!-- 数量选择器组件 -->
@@ -300,6 +304,8 @@ const loadData = async () => {
         hasStock: item.stock != null,
       });
 
+      console.log(`商品 ${item.skuName}:`, response);
+
       // 确保有默认库存
       if (item.stock == null || item.stock < 0) {
         console.warn(`商品 ${item.skuName} 库存异常，设置为99`, item);
@@ -347,6 +353,26 @@ const onImageLoad = (key, index) => {
 const onImageError = (key, index) => {
   // 设置错误图片
   cartItemList.value[index].picUrl = "/static/errorImage.jpg";
+};
+
+/**
+ * 跳转到商品详情页
+ * @param {Object} item - 购物车商品项
+ */
+const navToDetailPage = (item) => {
+  // 购物车项用 spuId 跳详情（商品本体），没有就用 id
+  const spuId = item.spuId || item.productId || item.id;
+  if (!spuId) {
+    uni.showToast({ title: "商品信息错误", icon: "none" });
+    return;
+  }
+  uni.navigateTo({
+    url: `/packageC/pages/product/product?id=${spuId}`,
+    fail: (err) => {
+      console.error("跳转详情失败:", err);
+      uni.showToast({ title: "跳转失败", icon: "none" });
+    },
+  });
 };
 
 /**
