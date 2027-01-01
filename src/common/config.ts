@@ -26,7 +26,7 @@ export const APP_CONFIG = {
   COMPANY: '可我不敌心动',
 
   // 客服电话
-  SERVICE_PHONE: '400-123-4567',
+  SERVICE_PHONE: '13061656199',
 
   // 其他配置...
   API_BASE_URL: 'https://api.example.com',

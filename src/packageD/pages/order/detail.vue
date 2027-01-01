@@ -224,6 +224,7 @@ import {
   ORDER_STATUS_VALUES,
   PENDING_STATUSES,
 } from "@/packageD/enums/OrderStatusEnum";
+import { APP_CONFIG } from "@/common/config";
 // ===================== 常量 =====================
 
 // ✅ 正确写法（uni-app 100% 不报错）
@@ -579,7 +580,7 @@ const viewAllLogistics = () => {
 
 const contactCustomer = () => {
   uni.makePhoneCall({
-    phoneNumber: "400-123-4567",
+    phoneNumber: APP_CONFIG.SERVICE_PHONE,
   });
 };
 
