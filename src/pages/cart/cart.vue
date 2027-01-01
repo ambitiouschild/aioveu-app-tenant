@@ -57,8 +57,11 @@
 
             <!-- 商品信息区域 -->
             <view class="item-right">
-              <text class="clamp title">{{ item.spuName }}</text>
-              {{ item.skuName }}
+              <!-- 标题：两行截断 -->
+              <text class="title">{{ item.spuName }}</text>
+              <!-- 规格：单独一行小灰字 -->
+              <text class="attr" v-if="item.skuName">{{ item.skuName }}</text>
+              <!-- 价格 -->
               <text class="price">¥{{ formatMoney(item.price) }}</text>
               <!-- 数量选择器组件 -->
               <uni-number-box
@@ -714,24 +717,36 @@ const formatMoney = (money) => {
     position: relative;
     padding-left: 30upx;
 
-    .title,
+    /* 标题：两行截断 */
+    .title {
+      font-size: $font-base + 1px;
+      color: $font-color-dark;
+      line-height: 1.4;
+      width: 100%;
+      /* 两行截断 */
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 3;
+      overflow: hidden;
+      word-break: break-all; /* 长英文/型号串强制断行 */
+    }
+    /* 规格：单独一行小灰字 */
+    /* 规格名：字体调大 + 颜色加深，更醒目 */
+    .attr {
+      font-size: $font-base; /* ← 调大：$font-sm → $font-base */
+      color: $font-color-base; /* ← 加深：$font-color-light → $font-color-base */
+      margin-top: 8upx;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis; /* 规格超长单行省略 */
+    }
+
     .price {
       font-size: $font-base + 1px;
       color: $font-color-dark;
-      height: 40upx;
-      line-height: 40upx;
-    }
-
-    .attr {
-      font-size: $font-sm + 1px;
-      color: $font-color-light;
       height: 50upx;
       line-height: 50upx;
-    }
-
-    .price {
-      height: 50upx;
-      line-height: 50upx;
+      margin-top: 8upx;
     }
   }
 
