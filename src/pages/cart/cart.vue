@@ -368,7 +368,7 @@ const navToDetailPage = (item) => {
   // 购物车项用 spuId 跳详情（商品本体），没有就用 id
   const spuId = item.spuId || item.productId || item.id;
   if (!spuId) {
-    uni.showToast({ title: "商品信息错误", icon: "none" });
+    // uni.showToast({ title: "商品信息错误", icon: "none" });
     return;
   }
   uni.navigateTo({
